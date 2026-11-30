@@ -416,6 +416,16 @@
     --chord-width: 25%;
   }
 
+  .score-main {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+  }
+
   .score-workspace .score-body {
     min-width: 0;
     min-height: 0;
@@ -486,19 +496,51 @@
     pointer-events: none;
   }
 
-  .score-footer {
-    flex-shrink: 0;
+  /* Flatの下部操作バーに重ねて表示し、右端の「…」も覆う */
+  .chord-overlay {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    height: 52px;
+    max-width: 100%;
+    padding: 0 10px;
     display: flex;
+    align-items: center;
     justify-content: flex-end;
-    padding: 6px 12px max(6px, env(safe-area-inset-bottom));
-    border-top: 1px solid var(--border);
-    background: var(--bg);
+    background: #3064E6;
+    z-index: 6;
+  }
+
+  .chord-toggle {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .chord-toggle[aria-expanded="true"] {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent);
+    border-color: #fff;
+    background: #eaf1ff;
+    color: #3064E6;
+  }
+
+  @container (max-width: 240px) {
+    .chord-overlay {
+      padding-inline: 6px;
+    }
+
+    .chord-toggle {
+      padding-inline: 10px;
+    }
+
+    #chord-toggle-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   @media (any-pointer: coarse) {
@@ -711,7 +753,19 @@
       </div>
     </div>
     <div class="score-workspace" id="score-workspace">
-      <div class="score-body" id="score-body"></div>
+      <div class="score-main">
+        <div class="score-body" id="score-body"></div>
+        <div class="chord-overlay">
+          <button type="button" class="back-btn chord-toggle" id="chord-toggle"
+            aria-expanded="false" aria-controls="chord-panel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>
+            </svg>
+            <span id="chord-toggle-label">コード表</span>
+          </button>
+        </div>
+      </div>
       <div class="chord-divider" id="chord-divider" role="separator"
         aria-label="コード表の幅を調整" aria-orientation="vertical"
         aria-controls="chord-panel" aria-valuemin="15" aria-valuemax="80"
@@ -719,16 +773,6 @@
       <aside class="chord-panel" id="chord-panel" aria-label="コード表" hidden>
         <iframe id="chord-frame" title="ギターコード表" allowfullscreen></iframe>
       </aside>
-    </div>
-    <div class="score-footer">
-      <button type="button" class="back-btn chord-toggle" id="chord-toggle"
-        aria-expanded="false" aria-controls="chord-panel">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="2"/>
-          <path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>
-        </svg>
-        <span id="chord-toggle-label">コード表</span>
-      </button>
     </div>
   </div>
 
