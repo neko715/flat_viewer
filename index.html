@@ -53,64 +53,46 @@
     overflow-y: auto;
   }
 
-  .section-switch {
-    max-width: 700px;
-    margin: 0 auto;
-    width: 100%;
-    padding: 4px 32px 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  /* コントラバス表示中はテーマカラーを変えて、どちらのパートか一目で分かるようにする */
+  /* 譜面表示中はパートごとのテーマカラーを使用 */
   body[data-section="contrabass"] {
     --accent: #e8590c;
     --accent-soft: #fff1e8;
   }
 
-  .section-name {
-    font-size: 17px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: #fff;
-    background: var(--accent);
-    padding: 8px 18px;
-    border-radius: 999px;
+  #menu-screen .menu-header {
+    padding: 66px 24px 16px;
   }
 
-  .section-badge {
-    display: inline-block;
-    font-size: 14px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: #fff;
-    background: var(--accent);
-    padding: 5px 14px;
-    border-radius: 999px;
-    margin-bottom: 8px;
+  .menu-grid.part-grid {
+    max-width: 700px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    align-content: start;
   }
 
-  .section-switch-btn {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    border: 1px solid var(--border);
+  .part-card {
+    min-height: 88px;
+  }
+
+  .part-card[data-section="contrabass"] {
+    --accent: #e8590c;
+    --accent-soft: #fff1e8;
+  }
+
+  .part-card:disabled {
+    opacity: 0.55;
+    cursor: default;
+    transform: none;
+    box-shadow: none;
     background: var(--bg-soft);
-    color: var(--text);
-    font-size: 13px;
-    font-weight: 600;
-    padding: 7px 13px;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    border-color: var(--border);
   }
 
-  .section-switch-btn:hover {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    color: var(--accent);
+  .part-card .sub {
+    display: block;
+    margin-top: 6px;
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 500;
   }
 
   .empty-note {
@@ -583,10 +565,6 @@
         <figcaption>読み込むとスマホでも見られます↑</figcaption>
       </figure>
     </div>
-    <div class="section-switch">
-      <span class="section-name" id="section-name">プライム</span>
-      <button class="section-switch-btn" id="section-switch-btn">コントラバスへ移動</button>
-    </div>
     <div class="category-grid" id="category-grid"></div>
   </div>
 
@@ -597,11 +575,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
-        分類に戻る
+        <span id="menu-back-label">分類に戻る</span>
       </button>
-      <span class="section-badge" id="menu-section-badge">プライム</span>
       <h1 id="menu-title">♪ 楽譜ライブラリ</h1>
-      <p>曲を選んでください</p>
+      <p id="menu-description">曲を選んでください</p>
     </div>
     <div class="menu-grid" id="menu-grid"></div>
   </div>
@@ -833,14 +810,30 @@
     }
   ];
 
-  // パート（セクション）定義
-  // 既存の楽譜はすべてプライム。コントラバスの楽譜は、曲データに
-  // section: "contrabass" を付けて追加する（現在はまだ未登録）。
+  // パート別の元データ（ID・埋め込み・PDF）は維持し、曲単位でまとめる。
   const sectionNames = { prime: "プライム", contrabass: "コントラバス" };
-  let currentSection = "prime";
+  const groupTitles = {
+    aladdin_top: "アラジンメドレー",
+    aladdin_bottom: "アラジンメドレー",
+    anniversary_march: "アニヴァーサリーマーチ",
+    anniversary_march_bottom: "アニヴァーサリーマーチ"
+  };
+  const songGroups = [];
+  songs.forEach(song => {
+    const title = groupTitles[song.id] || song.title;
+    let group = songGroups.find(g => g.category === song.category && g.title === title);
+    if (!group) {
+      group = { title, category: song.category, sections: { prime: [], contrabass: [] } };
+      songGroups.push(group);
+    }
+    group.sections[song.section || "prime"].push(song);
+  });
 
-  function songsInSection(section) {
-    return songs.filter(s => (s.section || "prime") === section);
+  function setSectionTheme(section) {
+    if (section) document.body.dataset.section = section;
+    else delete document.body.dataset.section;
+    document.querySelector('meta[name="theme-color"]').content =
+      section === "contrabass" ? "#e8590c" : "#3981ff";
   }
 
   // カテゴリ定義
@@ -851,9 +844,8 @@
 
   const categoryScreen = document.getElementById("category-screen");
   const categoryGrid = document.getElementById("category-grid");
-  const sectionName = document.getElementById("section-name");
-  const sectionSwitchBtn = document.getElementById("section-switch-btn");
-  const menuSectionBadge = document.getElementById("menu-section-badge");
+  const menuDescription = document.getElementById("menu-description");
+  const menuBackLabel = document.getElementById("menu-back-label");
   const menuGrid = document.getElementById("menu-grid");
   const menuScreen = document.getElementById("menu-screen");
   const menuTitle = document.getElementById("menu-title");
@@ -868,19 +860,18 @@
   // 現在表示中の曲（印刷対象のPDFを特定するために使用）
   let currentSong = null;
 
-  // カテゴリ一覧を生成（現在のパート用）
+  let currentCategory = null;
+  let selectedGroup = null;
+  let selectedSection = null;
+  let menuMode = "songs";
+  let songListScroll = 0;
+
   function renderCategories() {
-    document.body.dataset.section = currentSection;
-    document.querySelector('meta[name="theme-color"]').content =
-      currentSection === "prime" ? "#3981ff" : "#e8590c";
-    sectionName.textContent = sectionNames[currentSection];
-    sectionSwitchBtn.textContent =
-      currentSection === "prime" ? "コントラバスへ移動" : "プライムへ移動";
+    setSectionTheme(null);
     categoryGrid.innerHTML = "";
 
     categoryDefs.forEach(catDef => {
-      const count = songsInSection(currentSection)
-        .filter(s => s.category === catDef.id).length;
+      const count = songGroups.filter(g => g.category === catDef.id).length;
       const cat = { ...catDef, sub: `${count}曲` };
       const card = document.createElement("button");
       card.className = "category-card";
@@ -896,55 +887,117 @@
     });
   }
 
-  // パート切り替え（プライム ⇔ コントラバス）
-  sectionSwitchBtn.addEventListener("click", () => {
-    currentSection = currentSection === "prime" ? "contrabass" : "prime";
-    renderCategories();
-  });
-
   renderCategories();
 
-  function openCategory(cat) {
-    menuSectionBadge.textContent = sectionNames[currentSection];
-    menuTitle.textContent = `♪ ${cat.title}（${sectionNames[currentSection]}）`;
+  function showMenu(mode, title, description, backLabel) {
+    menuMode = mode;
+    setSectionTheme(null);
+    menuTitle.textContent = title;
+    menuDescription.textContent = description;
+    menuBackLabel.textContent = backLabel;
     menuGrid.innerHTML = "";
+    menuGrid.classList.toggle("part-grid", mode !== "songs");
+    categoryScreen.style.display = "none";
+    scoreScreen.style.display = "none";
+    menuScreen.style.display = "flex";
+    menuScreen.scrollTop = 0;
+  }
 
-    const songsInCategory = songsInSection(currentSection)
-      .filter(s => s.category === cat.id);
+  function addMenuCard(title, onClick, options = {}) {
+    const card = document.createElement("button");
+    card.className = options.section ? "song-card part-card" : "song-card";
+    if (options.section) card.dataset.section = options.section;
+    card.disabled = Boolean(options.disabled);
+    const label = document.createElement("span");
+    label.className = "title";
+    label.textContent = title;
+    if (options.subtitle) {
+      const sub = document.createElement("span");
+      sub.className = "sub";
+      sub.textContent = options.subtitle;
+      label.appendChild(sub);
+    }
+    const icon = document.createElement("span");
+    icon.className = "icon";
+    icon.textContent = "♪";
+    icon.setAttribute("aria-hidden", "true");
+    card.append(label, icon);
+    if (!card.disabled) card.addEventListener("click", onClick);
+    menuGrid.appendChild(card);
+  }
 
-    if (songsInCategory.length === 0) {
+  function openCategory(cat, restoreScroll = false) {
+    currentCategory = cat;
+    selectedGroup = null;
+    selectedSection = null;
+    if (!restoreScroll) songListScroll = 0;
+    showMenu("songs", `♪ ${cat.title}`, "曲を選んでください", "分類に戻る");
+
+    const groups = songGroups.filter(g => g.category === cat.id);
+    if (groups.length === 0) {
       const note = document.createElement("div");
       note.className = "empty-note";
       note.textContent = "まだ楽譜が登録されていません";
       menuGrid.appendChild(note);
     }
 
-    songsInCategory.forEach(song => {
-      const card = document.createElement("button");
-      card.className = "song-card";
-      card.innerHTML = `
-        <span class="title">${song.title}</span>
-        <span class="icon">♪</span>
-      `;
-      card.addEventListener("click", () => openScore(song));
-      menuGrid.appendChild(card);
-    });
+    groups.forEach(group => addMenuCard(group.title, () => {
+      songListScroll = menuScreen.scrollTop;
+      openParts(group);
+    }));
+    menuScreen.scrollTop = songListScroll;
+  }
 
-    categoryScreen.style.display = "none";
-    menuScreen.style.display = "flex";
+  function openParts(group) {
+    selectedGroup = group;
+    selectedSection = null;
+    showMenu("parts", group.title, "パートを選んでください", "曲一覧に戻る");
+
+    Object.entries(sectionNames).forEach(([section, name]) => {
+      const variants = group.sections[section];
+      addMenuCard(name, () => {
+        if (variants.length === 1) openScore(variants[0]);
+        else if (variants.length > 1) openVariants(group, section);
+      }, {
+        section,
+        disabled: variants.length === 0,
+        subtitle: variants.length === 0 ? "未登録" :
+          variants.length > 1 ? `${variants.length}種類の楽譜` : "楽譜を見る"
+      });
+    });
+  }
+
+  function openVariants(group, section) {
+    selectedGroup = group;
+    selectedSection = section;
+    showMenu("variants", group.title, `${sectionNames[section]}の楽譜を選んでください`, "パートに戻る");
+    group.sections[section].forEach(song =>
+      addMenuCard(song.title, () => openScore(song), { section }));
   }
 
   function closeMenu() {
-    menuScreen.style.display = "none";
-    categoryScreen.style.display = "flex";
-    menuGrid.innerHTML = "";
+    if (menuMode === "variants") {
+      openParts(selectedGroup);
+    } else if (menuMode === "parts") {
+      openCategory(currentCategory, true);
+    } else {
+      menuScreen.style.display = "none";
+      categoryScreen.style.display = "flex";
+      menuGrid.innerHTML = "";
+      currentCategory = null;
+      selectedGroup = null;
+      selectedSection = null;
+      setSectionTheme(null);
+    }
   }
 
   menuBackBtn.addEventListener("click", closeMenu);
 
   function openScore(song) {
     currentSong = song;
-    scoreTitle.textContent = `${song.title}（${sectionNames[currentSection]}）`;
+    const section = song.section || "prime";
+    setSectionTheme(section);
+    scoreTitle.textContent = `${song.title}（${sectionNames[section]}）`;
     scoreBody.innerHTML = "";
     scoreBody.classList.toggle("single", song.parts.length === 1);
 
@@ -1004,6 +1057,7 @@
     menuScreen.style.display = "flex";
     scoreBody.innerHTML = "";
     currentSong = null;
+    setSectionTheme(null);
   }
 
   backBtn.addEventListener("click", closeScore);
