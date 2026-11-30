@@ -534,41 +534,21 @@
       gap: 2px;
     }
 
-    .desktop .menu-header {
+    .desktop #category-screen .menu-header {
       min-height: 116px;
       padding-inline: 172px;
     }
 
-    .desktop .menu-header .phone-share {
+    .desktop #category-screen .menu-header .phone-share {
       position: absolute;
       top: 12px;
       right: 24px;
-    }
-
-    .desktop .score-topbar .phone-share {
-      margin-right: 8px;
-    }
-
-    #score-screen:fullscreen .phone-share {
-      display: none;
     }
   }
 
   @media screen and (max-width: 560px) and (any-hover: hover) and (any-pointer: fine) {
-    .desktop .menu-header {
+    .desktop #category-screen .menu-header {
       padding: 114px 16px 16px;
-    }
-
-    .desktop #score-screen:not(:fullscreen) .score-topbar {
-      position: relative;
-      padding-top: 114px;
-    }
-
-    .desktop .score-topbar .phone-share {
-      position: absolute;
-      top: 12px;
-      right: 24px;
-      margin-right: 0;
     }
   }
 </style>
@@ -622,12 +602,6 @@
       <span class="section-badge" id="menu-section-badge">プライム</span>
       <h1 id="menu-title">♪ 楽譜ライブラリ</h1>
       <p>曲を選んでください</p>
-      <figure class="phone-share">
-        <svg width="74" height="74" viewBox="0 0 37 37" role="img" aria-label="楽譜ビューアを開くQRコード">
-          <use href="#phone-share-qr"/>
-        </svg>
-        <figcaption>読み込むとスマホでも見られます↑</figcaption>
-      </figure>
     </div>
     <div class="menu-grid" id="menu-grid"></div>
   </div>
@@ -659,12 +633,6 @@
           </svg>
         </button>
       </div>
-      <figure class="phone-share">
-        <svg width="74" height="74" viewBox="0 0 37 37" role="img" aria-label="楽譜ビューアを開くQRコード">
-          <use href="#phone-share-qr"/>
-        </svg>
-        <figcaption>読み込むとスマホでも見られます↑</figcaption>
-      </figure>
     </div>
     <div class="score-body" id="score-body"></div>
   </div>
