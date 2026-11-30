@@ -165,6 +165,66 @@
     font-size: 20px;
   }
 
+  /* ---------- コード表の単独表示 ---------- */
+  #chord-screen {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: none;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  .chord-full-content {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  #chord-full-frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .chord-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+    background: var(--bg);
+  }
+  .chord-loading[hidden] { display: none; }
+  .chord-spinner {
+    width: 28px;
+    height: 28px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  .chord-loading-title { font-size: 16px; font-weight: 700; }
+  .chord-loading p {
+    max-width: 360px;
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-sub);
+    line-height: 1.7;
+  }
+  .category-card .icon svg { width: 22px; height: 22px; }
+  @media (max-height: 650px) {
+    .category-grid { justify-content: flex-start; gap: 12px; padding-block: 16px 24px; }
+    .category-card { padding-block: 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chord-spinner { animation: none; }
+  }
+
   /* ---------- メニュー画面 ---------- */
   #menu-screen {
     height: 100%;
@@ -709,6 +769,27 @@
     <div class="category-grid" id="category-grid"></div>
   </div>
 
+  <!-- コード表（単独表示） -->
+  <div id="chord-screen">
+    <div class="score-topbar">
+      <button type="button" class="back-btn" id="chord-full-back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+        戻る
+      </button>
+      <div class="score-title">コード表</div>
+    </div>
+    <div class="chord-full-content" id="chord-full-content">
+      <iframe id="chord-full-frame" title="ギターコード表" allowfullscreen></iframe>
+      <div class="chord-loading" id="chord-loading" role="status" hidden>
+        <span class="chord-spinner" aria-hidden="true"></span>
+        <div class="chord-loading-title">コード表を開いています…</div>
+        <p>楽譜表示中も、右下の「コード表」ボタンで楽譜とコード表を同時に使えます。</p>
+      </div>
+    </div>
+  </div>
+
   <!-- メニュー画面 -->
   <div id="menu-screen">
     <div class="menu-header">
@@ -1026,6 +1107,43 @@
   const chordToggleLabel = document.getElementById("chord-toggle-label");
 
   const CHORD_URL = "https://guitar-chord-dictionary.pages.dev/";
+  const chordScreen = document.getElementById("chord-screen");
+  const chordFullFrame = document.getElementById("chord-full-frame");
+  const chordLoading = document.getElementById("chord-loading");
+  const chordFullContent = document.getElementById("chord-full-content");
+  const chordFullBack = document.getElementById("chord-full-back");
+  let chordLoadingTimer = null;
+
+  function openChordScreen() {
+    clearTimeout(chordLoadingTimer);
+    setSectionTheme(null);
+    categoryScreen.style.display = "none";
+    menuScreen.style.display = "none";
+    scoreScreen.style.display = "none";
+    chordScreen.style.display = "flex";
+    chordLoading.hidden = false;
+    chordFullFrame.style.visibility = "hidden";
+    if (!chordFullFrame.hasAttribute("src")) chordFullFrame.src = CHORD_URL;
+
+    // iframeの読み込みと並行して、使い方のヒントを約2秒間表示する。
+    chordLoadingTimer = setTimeout(() => {
+      chordLoading.hidden = true;
+      chordFullFrame.style.visibility = "visible";
+      chordLoadingTimer = null;
+    }, 2000);
+    chordFullBack.focus();
+  }
+
+  function closeChordScreen() {
+    clearTimeout(chordLoadingTimer);
+    chordLoadingTimer = null;
+    chordLoading.hidden = true;
+    chordScreen.style.display = "none";
+    categoryScreen.style.display = "flex";
+    document.getElementById("chord-category-card")?.focus();
+  }
+
+  chordFullBack.addEventListener("click", closeChordScreen);
   const CHORD_MIN = 15;
   const CHORD_MAX = 80;
   let chordWidth = 25;
@@ -1130,6 +1248,22 @@
       card.addEventListener("click", () => openCategory(cat));
       categoryGrid.appendChild(card);
     });
+
+    const chordCard = document.createElement("button");
+    chordCard.type = "button";
+    chordCard.id = "chord-category-card";
+    chordCard.className = "category-card";
+    chordCard.innerHTML = `
+      <span>コード表<span class="sub">ギターコードを調べる</span></span>
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>
+        </svg>
+      </span>
+    `;
+    chordCard.addEventListener("click", openChordScreen);
+    categoryGrid.appendChild(chordCard);
   }
 
   renderCategories();
@@ -1143,6 +1277,7 @@
     menuGrid.innerHTML = "";
     menuGrid.classList.toggle("part-grid", mode !== "songs");
     categoryScreen.style.display = "none";
+    chordScreen.style.display = "none";
     scoreScreen.style.display = "none";
     menuScreen.style.display = "flex";
     menuScreen.scrollTop = 0;
