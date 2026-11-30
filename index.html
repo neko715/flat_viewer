@@ -406,6 +406,105 @@
     margin-left: auto;
   }
 
+  /* 楽譜とコード表を横並びにするリサイズ可能な領域 */
+  .score-workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    overflow: hidden;
+    --chord-width: 25%;
+  }
+
+  .score-workspace .score-body {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .score-workspace [hidden] {
+    display: none !important;
+  }
+
+  .chord-panel {
+    flex: 0 0 var(--chord-width);
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .chord-panel iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .chord-divider {
+    flex: 0 0 12px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-soft);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+    z-index: 5;
+  }
+
+  .chord-divider::after {
+    content: "";
+    width: 3px;
+    height: 32px;
+    background: #a8adb5;
+    border-radius: 3px;
+  }
+
+  .chord-divider:hover,
+  .chord-divider:focus-visible,
+  .score-workspace.resizing .chord-divider {
+    background: var(--accent-soft);
+    outline: none;
+  }
+
+  .chord-divider:focus-visible::after,
+  .score-workspace.resizing .chord-divider::after {
+    background: var(--accent);
+  }
+
+  /* クロスオリジンiframeにドラッグ操作を奪われないようにする */
+  .score-workspace.resizing,
+  .score-workspace.resizing * {
+    cursor: col-resize !important;
+    user-select: none;
+  }
+
+  .score-workspace.resizing iframe {
+    pointer-events: none;
+  }
+
+  .score-footer {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: flex-end;
+    padding: 6px 12px max(6px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  .chord-toggle[aria-expanded="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  @media (any-pointer: coarse) {
+    .chord-divider { flex-basis: 20px; }
+  }
+
   .score-body {
     flex: 1;
     overflow-y: auto;
@@ -611,7 +710,26 @@
         </button>
       </div>
     </div>
-    <div class="score-body" id="score-body"></div>
+    <div class="score-workspace" id="score-workspace">
+      <div class="score-body" id="score-body"></div>
+      <div class="chord-divider" id="chord-divider" role="separator"
+        aria-label="コード表の幅を調整" aria-orientation="vertical"
+        aria-controls="chord-panel" aria-valuemin="15" aria-valuemax="80"
+        aria-valuenow="25" tabindex="0" hidden></div>
+      <aside class="chord-panel" id="chord-panel" aria-label="コード表" hidden>
+        <iframe id="chord-frame" title="ギターコード表" allowfullscreen></iframe>
+      </aside>
+    </div>
+    <div class="score-footer">
+      <button type="button" class="back-btn chord-toggle" id="chord-toggle"
+        aria-expanded="false" aria-controls="chord-panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>
+        </svg>
+        <span id="chord-toggle-label">コード表</span>
+      </button>
+    </div>
   </div>
 
 </div>
@@ -856,6 +974,89 @@
   const backBtn = document.getElementById("back-btn");
   const fullscreenBtn = document.getElementById("fullscreen-btn");
   const printBtn = document.getElementById("print-btn");
+  const scoreWorkspace = document.getElementById("score-workspace");
+  const chordPanel = document.getElementById("chord-panel");
+  const chordDivider = document.getElementById("chord-divider");
+  const chordFrame = document.getElementById("chord-frame");
+  const chordToggle = document.getElementById("chord-toggle");
+  const chordToggleLabel = document.getElementById("chord-toggle-label");
+
+  const CHORD_URL = "https://guitar-chord-dictionary.pages.dev/";
+  const CHORD_MIN = 15;
+  const CHORD_MAX = 80;
+  let chordWidth = 25;
+  let chordOpen = false;
+  let chordDrag = null;
+
+  function setChordWidth(percent) {
+    chordWidth = Math.min(CHORD_MAX, Math.max(CHORD_MIN, percent));
+    scoreWorkspace.style.setProperty("--chord-width", chordWidth + "%");
+    chordDivider.setAttribute("aria-valuenow", String(Math.round(chordWidth)));
+    chordDivider.setAttribute("aria-valuetext", Math.round(chordWidth) + "%");
+  }
+
+  function endChordDrag() {
+    if (!chordDrag) return;
+    const pointerId = chordDrag.pointerId;
+    chordDrag = null;
+    scoreWorkspace.classList.remove("resizing");
+    if (chordDivider.hasPointerCapture(pointerId)) {
+      chordDivider.releasePointerCapture(pointerId);
+    }
+  }
+
+  function setChordOpen(open) {
+    if (!open) endChordDrag();
+    chordOpen = open;
+    chordPanel.hidden = !open;
+    chordDivider.hidden = !open;
+    chordToggle.setAttribute("aria-expanded", String(open));
+    chordToggleLabel.textContent = open ? "コード表を閉じる" : "コード表";
+    if (open && !chordFrame.hasAttribute("src")) {
+      chordFrame.src = CHORD_URL;
+    }
+  }
+
+  chordToggle.addEventListener("click", () => setChordOpen(!chordOpen));
+
+  chordDivider.addEventListener("pointerdown", event => {
+    if (!chordOpen || chordDrag || event.button !== 0) return;
+    const bounds = scoreWorkspace.getBoundingClientRect();
+    if (!bounds.width) return;
+    event.preventDefault();
+    chordDrag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: chordWidth,
+      totalWidth: bounds.width
+    };
+    scoreWorkspace.classList.add("resizing");
+    chordDivider.setPointerCapture(event.pointerId);
+  });
+
+  chordDivider.addEventListener("pointermove", event => {
+    if (!chordDrag || event.pointerId !== chordDrag.pointerId) return;
+    const delta = (chordDrag.startX - event.clientX) / chordDrag.totalWidth * 100;
+    setChordWidth(chordDrag.startWidth + delta);
+  });
+
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    chordDivider.addEventListener(type, event => {
+      if (chordDrag && event.pointerId === chordDrag.pointerId) endChordDrag();
+    });
+  }
+
+  chordDivider.addEventListener("keydown", event => {
+    const step = event.shiftKey ? 10 : 2;
+    if (event.key === "ArrowLeft") setChordWidth(chordWidth + step);
+    else if (event.key === "ArrowRight") setChordWidth(chordWidth - step);
+    else if (event.key === "Home") setChordWidth(CHORD_MIN);
+    else if (event.key === "End") setChordWidth(CHORD_MAX);
+    else return;
+    event.preventDefault();
+  });
+
+  setChordWidth(25);
 
   // 現在表示中の曲（印刷対象のPDFを特定するために使用）
   let currentSong = null;
@@ -1053,6 +1254,7 @@
       }
     }
 
+    setChordOpen(false);
     scoreScreen.style.display = "none";
     menuScreen.style.display = "flex";
     scoreBody.innerHTML = "";
