@@ -1126,19 +1126,22 @@
     donpan: { ...altoTp, bass: "Bass Guitar", contrabass: "コントラバス" },
     tegami: altoTp,
     isoginchaku: altoTp,
-    jounetsu: { first: "Alto Guitar1", second: "Alto Guitar2" },
+    hungarian6: { ...altoTp, bass: "Bass Guitar", contrabass: "コントラバスギター" },
+    jounetsu: { first: "Alto Guitar1", second: "Alto Guitar2", bass: "Bass Guitar" },
     ponyo: { first: "Alto Guitar TP 1", second: "Alto Guitar TP 2" },
-    spanishdance1: altoTp,
+    spanishdance1: { ...altoTp, bass: "Bass Guitar", contrabass: "コントラバスギター" },
     spanishcoffee: { ...altoTp, guitarron: "ギタロン" },
-    summer: altoTp,
+    summer: { ...altoTp, bass: "Bass Guitar", contrabass: "コントラバスギター" },
     yagigaya: altoTp,
     aladdin_top: { ...altoTp, bass: "Bass Guitar", contrabass: "コントラバスギター" },
-    sherry_top: altoTp,
+    sherry_top: { ...altoTp, bass: "Bass Guitar" },
     mariamari: altoTp,
-    zankoku: { first: "Alto Gutar1", second: "Alto Guitar2" },
+    zankoku: { first: "Alto Gutar1", second: "Alto Guitar2", bass: "Bass Guitar" },
     usagiwani: { first: "Alto1", second: "Alto2" },
     anniversary_march: { ...altoTp, bass: "Bass Guitar" }
   };
+
+  const sharedPartLabels = { spanishdance1: { contrabass: "コントラバス／ギタロン（共通譜）" } };
 
   function filteredFlatUrl(embed, name) {
     const src = embed.match(/\bsrc="([^"]+)"/)?.[1];
@@ -1172,6 +1175,7 @@
       if (!src) return;
       group.sections[section].push({
         title: group.title, section, notice: song.notice, iframeOnly: true,
+        partLabel: sharedPartLabels[song.id]?.[section],
         parts: [{ src }]
       });
     });
@@ -1412,7 +1416,7 @@
       const badges = document.createElement("span");
       badges.className = "song-part-badges";
       badges.setAttribute("aria-hidden", "true");
-      const accessibleParts = options.partBadges.map(key => partDefs[key].label);
+      const accessibleParts = options.partBadges.map(key => options.partLabels?.[key] || partDefs[key].label);
       card.setAttribute("aria-label", `${title}、対応パート：${accessibleParts.join("、")}`);
       options.partBadges.forEach(key => {
         const part = partDefs[key];
@@ -1450,7 +1454,10 @@
       addMenuCard(group.title, () => {
         songListScroll = menuScreen.scrollTop;
         openParts(group);
-      }, { partBadges });
+      }, {
+        partBadges,
+        partLabels: Object.fromEntries(partBadges.map(key => [key, group.sections[key][0].partLabel]))
+      });
     });
     menuScreen.scrollTop = songListScroll;
   }
@@ -1463,7 +1470,8 @@
     Object.entries(sectionNames).forEach(([section, name]) => {
       const variants = group.sections[section];
       if (!variants.length) return;
-      addMenuCard(name, () => {
+      const menuLabel = variants.length === 1 ? variants[0].partLabel || name : name;
+      addMenuCard(menuLabel, () => {
         if (variants.length === 1) openScore(variants[0]);
         else if (variants.length > 1) openVariants(group, section);
       }, {
@@ -1504,7 +1512,8 @@
     printBtn.style.display = song.iframeOnly ? "none" : "";
     const section = song.section || "prime";
     setSectionTheme(section);
-    scoreTitle.textContent = `${song.title}（${sectionNames[section]}）`;
+    const partLabel = song.partLabel || sectionNames[section];
+    scoreTitle.textContent = `${song.title}（${partLabel}）`;
     scoreBody.innerHTML = "";
     scoreBody.classList.toggle("single", song.parts.length === 1);
 
@@ -1532,7 +1541,7 @@
       if (part.src) {
         const iframe = document.createElement("iframe");
         iframe.src = part.src;
-        iframe.title = `${song.title}（${sectionNames[section]}）`;
+        iframe.title = `${song.title}（${partLabel}）`;
         iframe.setAttribute("allow", "autoplay; midi");
         iframe.setAttribute("frameborder", "0");
         iframe.allowFullscreen = true;
