@@ -390,10 +390,6 @@
   .song-part-badge[data-part="bass"] { --part-badge-bg: #dcfce7; --part-badge-ink: #166534; }
   .song-part-badge[data-part="contrabass"] { --part-badge-bg: #ffedd5; --part-badge-ink: #9a3412; }
   .song-part-badge[data-part="guitarron"] { --part-badge-bg: #ffe4e6; --part-badge-ink: #9f1239; }
-  .song-part-badge.is-source-only {
-    border-style: dashed;
-    background: var(--bg);
-  }
 
   /* ---------- 譜面画面 ---------- */
   #score-screen {
@@ -944,7 +940,6 @@
       id: "hungarian6",
       title: "ハンガリア舞曲 第6番",
       category: "required",
-      section: "unclassified",
       parts: [
         { label: null, embed: `<iframe src="https://flat.io/embed/6a35d2ea998da023e6afa1c7?_l=true&sharingKey=eea2f1a59fc0878f9afd838060583d76ab845e86072c4de2a10759a44361c97b8ca16dd1dacd491393bb32b23b3a247e93ff29ff4504ce7a27a02cdb0bb7719f&layout=page&parts=91d5ec99-87d6-e638-d15f-922adf44088d" frameBorder="0" allowfullscreen allow="autoplay; midi"></iframe>` }
       ]
@@ -1120,28 +1115,38 @@
     guitarron: { badge: "G.R.", name: "Guitarrón", label: "ギタロン" }
   };
   const sectionNames = Object.fromEntries(
-    [...Object.entries(partDefs).map(([key, part]) => [key, part.label]),
-      ["unclassified", "クラシックギター"]]
+    Object.entries(partDefs).map(([key, part]) => [key, part.label])
   );
-  // Flatの原譜に存在することを確認済みだが、個別ビューは登録していないパート。
-  // Alto TP 1 / 2 はそれぞれ First / Second と表記する。
-  const sourceOnlyParts = {
-    donpan: ["first", "second", "contrabass"],
-    tegami: ["first", "second"],
-    isoginchaku: ["first", "second"],
-    jounetsu: ["first", "second"],
-    ponyo: ["first", "second"],
-    spanishdance1: ["first", "second"],
-    spanishcoffee: ["first", "second", "guitarron"],
-    summer: ["first", "second"],
-    yagigaya: ["first", "second"],
-    aladdin_top: ["first", "second", "bass"],
-    sherry_top: ["first", "second"],
-    mariamari: ["first", "second"],
-    zankoku: ["first", "second"],
-    usagiwani: ["first", "second"],
-    anniversary_march: ["first", "second"]
+
+  // 原譜の Alto 1 / 2 はサイトでは First / Second として表示する。
+  const altoTp = { first: "Alto Guitar TP1", second: "Alto Guitar TP2" };
+  const additionalFlatParts = {
+    donpan: { ...altoTp, contrabass: "コントラバス" },
+    tegami: altoTp,
+    isoginchaku: altoTp,
+    jounetsu: { first: "Alto Guitar1", second: "Alto Guitar2" },
+    ponyo: { first: "Alto Guitar TP 1", second: "Alto Guitar TP 2" },
+    spanishdance1: altoTp,
+    spanishcoffee: { ...altoTp, guitarron: "ギタロン" },
+    summer: altoTp,
+    yagigaya: altoTp,
+    aladdin_top: { ...altoTp, bass: "Bass Guitar" },
+    sherry_top: altoTp,
+    mariamari: altoTp,
+    zankoku: { first: "Alto Gutar1", second: "Alto Guitar2" },
+    usagiwani: { first: "Alto1", second: "Alto2" },
+    anniversary_march: altoTp
   };
+
+  function filteredFlatUrl(embed, name) {
+    const src = embed.match(/\bsrc="([^"]+)"/)?.[1];
+    if (!src) return null;
+    const url = new URL(src);
+    if (url.origin !== "https://flat.io" || !url.pathname.startsWith("/embed/")) return null;
+    url.searchParams.set("parts", name);
+    return url.href;
+  }
+
   const groupTitles = {
     aladdin_top: "アラジンメドレー",
     aladdin_bottom: "アラジンメドレー",
@@ -1155,13 +1160,19 @@
     if (!group) {
       group = {
         title, category: song.category,
-        sections: Object.fromEntries(Object.keys(sectionNames).map(key => [key, []])),
-        sourceParts: new Set()
+        sections: Object.fromEntries(Object.keys(sectionNames).map(key => [key, []]))
       };
       songGroups.push(group);
     }
     group.sections[song.section || "prime"].push(song);
-    (sourceOnlyParts[song.id] || []).forEach(key => group.sourceParts.add(key));
+    Object.entries(additionalFlatParts[song.id] || {}).forEach(([section, flatName]) => {
+      const src = filteredFlatUrl(song.parts[0].embed, flatName);
+      if (!src) return;
+      group.sections[section].push({
+        title: group.title, section, notice: song.notice, iframeOnly: true,
+        parts: [{ src }]
+      });
+    });
   });
 
   function setSectionTheme(section) {
@@ -1399,16 +1410,14 @@
       const badges = document.createElement("span");
       badges.className = "song-part-badges";
       badges.setAttribute("aria-hidden", "true");
-      const accessibleParts = options.partBadges.map(({ key, linked }) =>
-        partDefs[key].label + (linked ? "" : "（原譜のみ）")
-      );
+      const accessibleParts = options.partBadges.map(key => partDefs[key].label);
       card.setAttribute("aria-label", `${title}、対応パート：${accessibleParts.join("、")}`);
-      options.partBadges.forEach(({ key, linked }) => {
+      options.partBadges.forEach(key => {
         const part = partDefs[key];
         const badge = document.createElement("span");
-        badge.className = linked ? "song-part-badge" : "song-part-badge is-source-only";
+        badge.className = "song-part-badge";
         badge.dataset.part = key;
-        badge.title = linked ? part.name : `${part.name}（原譜にあり・個別表示なし）`;
+        badge.title = part.name;
         badge.textContent = part.badge;
         badges.appendChild(badge);
       });
@@ -1423,7 +1432,7 @@
     selectedGroup = null;
     selectedSection = null;
     if (!restoreScroll) songListScroll = 0;
-    showMenu("songs", `♪ ${cat.title}`, "実線：サイトで閲覧可　点線：Flat原譜のみ", "分類に戻る");
+    showMenu("songs", `♪ ${cat.title}`, "曲を選んでください", "分類に戻る");
 
     const groups = songGroups.filter(g => g.category === cat.id);
     if (groups.length === 0) {
@@ -1435,8 +1444,7 @@
 
     groups.forEach(group => {
       const partBadges = Object.keys(partDefs)
-        .filter(key => group.sections[key].length > 0 || group.sourceParts.has(key))
-        .map(key => ({ key, linked: group.sections[key].length > 0 }));
+        .filter(key => group.sections[key].length > 0);
       addMenuCard(group.title, () => {
         songListScroll = menuScreen.scrollTop;
         openParts(group);
@@ -1452,17 +1460,13 @@
 
     Object.entries(sectionNames).forEach(([section, name]) => {
       const variants = group.sections[section];
-      const inSource = group.sourceParts.has(section);
-      if (!variants.length && !inSource) return;
+      if (!variants.length) return;
       addMenuCard(name, () => {
         if (variants.length === 1) openScore(variants[0]);
         else if (variants.length > 1) openVariants(group, section);
       }, {
         section,
-        disabled: variants.length === 0,
-        subtitle: variants.length === 0 ? "Flat原譜のみ（個別表示なし）" :
-          section === "unclassified" ? "原譜にパート名なし・楽譜を見る" :
-          variants.length > 1 ? `${variants.length}種類の楽譜` : "楽譜を見る"
+        subtitle: variants.length > 1 ? `${variants.length}種類の楽譜` : "楽譜を見る"
       });
     });
   }
@@ -1495,6 +1499,7 @@
 
   function openScore(song) {
     currentSong = song;
+    printBtn.style.display = song.iframeOnly ? "none" : "";
     const section = song.section || "prime";
     setSectionTheme(section);
     scoreTitle.textContent = `${song.title}（${sectionNames[section]}）`;
@@ -1522,9 +1527,19 @@
       const wrap = document.createElement("div");
       wrap.className = "iframe-wrap";
 
-      const temp = document.createElement("div");
-      temp.innerHTML = part.embed;
-      wrap.appendChild(temp.firstElementChild);
+      if (part.src) {
+        const iframe = document.createElement("iframe");
+        iframe.src = part.src;
+        iframe.title = `${song.title}（${sectionNames[section]}）`;
+        iframe.setAttribute("allow", "autoplay; midi");
+        iframe.setAttribute("frameborder", "0");
+        iframe.allowFullscreen = true;
+        wrap.appendChild(iframe);
+      } else {
+        const temp = document.createElement("div");
+        temp.innerHTML = part.embed;
+        wrap.appendChild(temp.firstElementChild);
+      }
 
       const mask = document.createElement("div");
       mask.className = "logo-mask full-cover";
@@ -1587,7 +1602,7 @@
   // 表示中の曲に対応するPDF（同一オリジン、 <song.id>.pdf ）を
   // pdf.js でcanvasに描画し、別ウィンドウを開いて印刷する。
   async function printScore() {
-    if (!currentSong) return;
+    if (!currentSong || currentSong.iframeOnly) return;
 
     const pdfUrl = `${currentSong.id}.pdf`;
 
