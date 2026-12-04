@@ -348,6 +348,49 @@
     line-height: 1.4;
   }
 
+  .song-card.has-part-badges {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(34px, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 8px;
+    padding: 16px 16px 12px 20px;
+  }
+
+  .song-card.has-part-badges .title {
+    overflow-wrap: anywhere;
+  }
+
+  .song-part-badges {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .song-part-badge {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    background: var(--part-badge-bg);
+    color: var(--part-badge-ink);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .song-part-badge[data-part="first"] { --part-badge-bg: #f3e8ff; --part-badge-ink: #6b21a8; }
+  .song-part-badge[data-part="second"] { --part-badge-bg: #ccfbf1; --part-badge-ink: #115e59; }
+  .song-part-badge[data-part="prime"] { --part-badge-bg: #dbeafe; --part-badge-ink: #1e40af; }
+  .song-part-badge[data-part="bass"] { --part-badge-bg: #dcfce7; --part-badge-ink: #166534; }
+  .song-part-badge[data-part="contrabass"] { --part-badge-bg: #ffedd5; --part-badge-ink: #9a3412; }
+  .song-part-badge[data-part="guitarron"] { --part-badge-bg: #ffe4e6; --part-badge-ink: #9f1239; }
+
   /* ---------- 譜面画面 ---------- */
   #score-screen {
     height: 100%;
@@ -1063,7 +1106,17 @@
   ];
 
   // パート別の元データ（ID・埋め込み・PDF）は維持し、曲単位でまとめる。
-  const sectionNames = { prime: "プライム", contrabass: "コントラバス" };
+  const partDefs = {
+    first: { badge: "F", name: "First", label: "ファースト" },
+    second: { badge: "S", name: "Second", label: "セカンド" },
+    prime: { badge: "P", name: "Prime", label: "プライム" },
+    bass: { badge: "B", name: "Bass", label: "バス" },
+    contrabass: { badge: "C.B.", name: "Contrabass", label: "コントラバス" },
+    guitarron: { badge: "G.R.", name: "Guitarrón", label: "ギタロン" }
+  };
+  const sectionNames = Object.fromEntries(
+    Object.entries(partDefs).map(([key, part]) => [key, part.label])
+  );
   const groupTitles = {
     aladdin_top: "アラジンメドレー",
     aladdin_bottom: "アラジンメドレー",
@@ -1075,7 +1128,10 @@
     const title = groupTitles[song.id] || song.title;
     let group = songGroups.find(g => g.category === song.category && g.title === title);
     if (!group) {
-      group = { title, category: song.category, sections: { prime: [], contrabass: [] } };
+      group = {
+        title, category: song.category,
+        sections: Object.fromEntries(Object.keys(partDefs).map(key => [key, []]))
+      };
       songGroups.push(group);
     }
     group.sections[song.section || "prime"].push(song);
@@ -1311,6 +1367,23 @@
     icon.textContent = "♪";
     icon.setAttribute("aria-hidden", "true");
     card.append(label, icon);
+    if (options.partKeys?.length) {
+      card.classList.add("has-part-badges");
+      const badges = document.createElement("span");
+      badges.className = "song-part-badges";
+      badges.setAttribute("aria-hidden", "true");
+      card.setAttribute("aria-label", `${title}、収録パート：${options.partKeys.map(key => partDefs[key].label).join("、")}`);
+      options.partKeys.forEach(key => {
+        const part = partDefs[key];
+        const badge = document.createElement("span");
+        badge.className = "song-part-badge";
+        badge.dataset.part = key;
+        badge.title = part.name;
+        badge.textContent = part.badge;
+        badges.appendChild(badge);
+      });
+      card.appendChild(badges);
+    }
     if (!card.disabled) card.addEventListener("click", onClick);
     menuGrid.appendChild(card);
   }
@@ -1333,7 +1406,7 @@
     groups.forEach(group => addMenuCard(group.title, () => {
       songListScroll = menuScreen.scrollTop;
       openParts(group);
-    }));
+    }, { partKeys: Object.keys(partDefs).filter(key => group.sections[key].length > 0) }));
     menuScreen.scrollTop = songListScroll;
   }
 
@@ -1344,6 +1417,7 @@
 
     Object.entries(sectionNames).forEach(([section, name]) => {
       const variants = group.sections[section];
+      if (!variants.length && section !== "prime" && section !== "contrabass") return;
       addMenuCard(name, () => {
         if (variants.length === 1) openScore(variants[0]);
         else if (variants.length > 1) openVariants(group, section);
