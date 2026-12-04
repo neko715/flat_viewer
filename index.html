@@ -1143,6 +1143,16 @@
 
   const sharedPartLabels = { spanishdance1: { contrabass: "コントラバス／ギタロン（共通譜）" } };
 
+  // 全体譜の共有版が古い曲は、照合済みのB単独譜を使う。既存パートの埋め込みには触れない。
+  const partEmbedOverrides = {
+    "jounetsu": {
+      "bass": "https://flat.io/embed/6b134a005f640f37f12513d2?_l=true&sharingKey=c60d44acea316f0954ab27ac5faa77521214f439d6e850f8c3ad8fd644ffbd8cf2883876b6b7c9a707a331a255b23fcbeaf5e9aba59d2139d93116171ecd52ca&layout=page"
+    },
+    "sherry_top": {
+      "bass": "https://flat.io/embed/6b1349be0fd3c3f08155d1ae?_l=true&sharingKey=9fd6771d2d537c060f9cf607edcb449b51ef270a26ec403fe0449eb735fa44263b7add7c96532052f413a9f1f0654ee2eca6435f9781c900c23f730859cda1c9&layout=page&parts=7be7c95f-b3a0-1ff4-f69c-cd819b53b9b1"
+    }
+  };
+
   function filteredFlatUrl(embed, name) {
     const src = embed.match(/\bsrc="([^"]+)"/)?.[1];
     if (!src) return null;
@@ -1171,7 +1181,7 @@
     }
     group.sections[song.section || "prime"].push(song);
     Object.entries(additionalFlatParts[song.id] || {}).forEach(([section, flatName]) => {
-      const src = filteredFlatUrl(song.parts[0].embed, flatName);
+      const src = partEmbedOverrides[song.id]?.[section] || filteredFlatUrl(song.parts[0].embed, flatName);
       if (!src) return;
       group.sections[section].push({
         title: group.title, section, notice: song.notice, iframeOnly: true,
