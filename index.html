@@ -740,9 +740,19 @@
       clip-path: none;
     }
 
-    .score-workspace .chord-divider,
-    .score-body .logo-mask {
+    .score-workspace .chord-divider {
       display: none;
+    }
+
+    /* Match only Flat's logo artwork, not the playback buttons to its right. */
+    .score-body .logo-mask {
+      left: 15px;
+      bottom: 13px;
+      width: 82px;
+      height: 35px;
+      border-radius: 0;
+      pointer-events: none;
+      transition: none;
     }
 
     .score-workspace .chord-panel {
@@ -866,7 +876,7 @@
       </button>
       <h1 id="menu-title">♪ 楽譜ライブラリ</h1>
       <p id="menu-description">曲を選んでください</p>
-      <p class="song-review-note" id="song-review-note" hidden>プライム・コントラバス以外は、まだ音の確認用です。人のチェック前なので、音符などに間違いがあるかもしれません。</p>
+      <p class="song-review-note" id="song-review-note" hidden>プライム・コントラバス以外は、まだ音の確認用です。</p>
     </div>
     <div class="menu-grid" id="menu-grid"></div>
   </div>
