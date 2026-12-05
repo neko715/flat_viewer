@@ -1168,8 +1168,11 @@
     anniversary_march: "アニヴァーサリーマーチ",
     anniversary_march_bottom: "アニヴァーサリーマーチ"
   };
+  // Keep archived score records intact, but omit them from the public song menu.
+  const hiddenSongIds = new Set(["mariamari", "usagiwani"]);
   const songGroups = [];
   songs.forEach(song => {
+    if (hiddenSongIds.has(song.id)) return;
     const title = groupTitles[song.id] || song.title;
     let group = songGroups.find(g => g.category === song.category && g.title === title);
     if (!group) {
