@@ -1081,7 +1081,7 @@
   const altoTp = { first: "Alto Guitar TP1", second: "Alto Guitar TP2" };
   const additionalFlatParts = {
     donpan: { ...altoTp, bass: "Bass Guitar", contrabass: "コントラバス" },
-    tegami: { ...altoTp, bass: "Bass Guitar" },
+    tegami: { ...altoTp, bass: "Bass Guitar", contrabass: "コントラバスギター" },
     isoginchaku: altoTp,
     hungarian6: { ...altoTp, bass: "Bass Guitar", contrabass: "コントラバスギター" },
     jounetsu: { first: "Alto Guitar1", second: "Alto Guitar2", bass: "Bass Guitar" },
@@ -1098,7 +1098,7 @@
     anniversary_march: { ...altoTp, bass: "Bass Guitar" }
   };
 
-  const sharedPartLabels = { spanishdance1: { contrabass: "コントラバス／ギタロン（共通譜）" } };
+  const sharedPartLabels = { spanishdance1: { contrabass: "コントラバス／ギタロン（共通譜）" }, tegami: { contrabass: "コントラバス（ギタロン共通譜）" } };
 
   // 全体譜の共有版が古い曲は、照合済みのB単独譜を使う。既存パートの埋め込みには触れない。
   const partEmbedOverrides = {
