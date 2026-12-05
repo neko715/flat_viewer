@@ -73,9 +73,22 @@
     min-height: 88px;
   }
 
-  .part-card[data-section="contrabass"] {
-    --accent: #e8590c;
-    --accent-soft: #fff1e8;
+  /* パート選択だけを色分け。曲一覧や譜面画面には適用しない。 */
+  .part-card[data-section="first"] { --accent: #1d66c7; --accent-soft: #edf5ff; }
+  .part-card[data-section="second"] { --accent: #7c3bb5; --accent-soft: #f6eeff; }
+  .part-card[data-section="prime"] { --accent: #197747; --accent-soft: #ebf8ef; }
+  .part-card[data-section="bass"] { --accent: #b5304f; --accent-soft: #ffeff2; }
+  .part-card[data-section="contrabass"] { --accent: #253e6b; --accent-soft: #edf1f9; }
+  .part-card[data-section="guitarron"] { --accent: #a64b0b; --accent-soft: #fff3e6; }
+
+  .song-card.part-card:not(:disabled) {
+    background: var(--accent-soft);
+    border-inline-start: 4px solid var(--accent);
+  }
+
+  .song-card.part-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
   }
 
   .part-card:disabled {
