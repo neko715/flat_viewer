@@ -348,49 +348,6 @@
     line-height: 1.4;
   }
 
-  .song-card.has-part-badges {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: minmax(34px, 1fr) auto;
-    column-gap: 10px;
-    row-gap: 8px;
-    padding: 16px 16px 12px 20px;
-  }
-
-  .song-card.has-part-badges .title {
-    overflow-wrap: anywhere;
-  }
-
-  .song-part-badges {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 4px;
-  }
-
-  .song-part-badge {
-    display: inline-grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border: 1px solid currentColor;
-    border-radius: 4px;
-    background: var(--part-badge-bg);
-    color: var(--part-badge-ink);
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 1;
-    white-space: nowrap;
-  }
-
-  .song-part-badge[data-part="first"] { --part-badge-bg: #f3e8ff; --part-badge-ink: #6b21a8; }
-  .song-part-badge[data-part="second"] { --part-badge-bg: #ccfbf1; --part-badge-ink: #115e59; }
-  .song-part-badge[data-part="prime"] { --part-badge-bg: #dbeafe; --part-badge-ink: #1e40af; }
-  .song-part-badge[data-part="bass"] { --part-badge-bg: #dcfce7; --part-badge-ink: #166534; }
-  .song-part-badge[data-part="contrabass"] { --part-badge-bg: #ffedd5; --part-badge-ink: #9a3412; }
-  .song-part-badge[data-part="guitarron"] { --part-badge-bg: #ffe4e6; --part-badge-ink: #9f1239; }
-
   /* ---------- 譜面画面 ---------- */
   #score-screen {
     height: 100%;
@@ -1424,24 +1381,6 @@
     icon.textContent = "♪";
     icon.setAttribute("aria-hidden", "true");
     card.append(label, icon);
-    if (options.partBadges?.length) {
-      card.classList.add("has-part-badges");
-      const badges = document.createElement("span");
-      badges.className = "song-part-badges";
-      badges.setAttribute("aria-hidden", "true");
-      const accessibleParts = options.partBadges.map(key => options.partLabels?.[key] || partDefs[key].label);
-      card.setAttribute("aria-label", `${title}、対応パート：${accessibleParts.join("、")}`);
-      options.partBadges.forEach(key => {
-        const part = partDefs[key];
-        const badge = document.createElement("span");
-        badge.className = "song-part-badge";
-        badge.dataset.part = key;
-        badge.title = part.name;
-        badge.textContent = part.badge;
-        badges.appendChild(badge);
-      });
-      card.appendChild(badges);
-    }
     if (!card.disabled) card.addEventListener("click", onClick);
     menuGrid.appendChild(card);
   }
@@ -1462,14 +1401,9 @@
     }
 
     groups.forEach(group => {
-      const partBadges = Object.keys(partDefs)
-        .filter(key => group.sections[key].length > 0);
       addMenuCard(group.title, () => {
         songListScroll = menuScreen.scrollTop;
         openParts(group);
-      }, {
-        partBadges,
-        partLabels: Object.fromEntries(partBadges.map(key => [key, group.sections[key][0].partLabel]))
       });
     });
     menuScreen.scrollTop = songListScroll;
