@@ -74,6 +74,7 @@
   }
 
   /* パート選択だけを色分け。曲一覧や譜面画面には適用しない。 */
+  .part-card[data-section="ensemble"] { --accent: #465671; --accent-soft: #eff3f8; }
   .part-card[data-section="first"] { --accent: #cd5467; --accent-soft: #fff0f2; }
   .part-card[data-section="second"] { --accent: #2483a7; --accent-soft: #e9f8ff; }
   .part-card[data-section="prime"] { --accent: #3981ff; --accent-soft: #eaf1ff; }
@@ -1136,6 +1137,17 @@
     anniversary_march: "アニヴァーサリーマーチ",
     anniversary_march_bottom: "アニヴァーサリーマーチ"
   };
+  // 元の合奏譜を使い、個別パート用の絞り込みだけを外す。
+  function fullScoreTrackUrl(embed) {
+    const src = embed?.match(/\bsrc="([^"]+)"/)?.[1];
+    if (!src) return null;
+    const url = new URL(src);
+    if (url.origin !== "https://flat.io" || !url.pathname.startsWith("/embed/")) return null;
+    url.searchParams.delete("parts");
+    url.searchParams.set("layout", "track");
+    return url.href;
+  }
+
   // Keep archived score records intact, but omit them from the public song menu.
   const hiddenSongIds = new Set(["mariamari", "usagiwani"]);
   const songGroups = [];
@@ -1149,6 +1161,13 @@
         sections: Object.fromEntries(Object.keys(sectionNames).map(key => [key, []]))
       };
       songGroups.push(group);
+    }
+    if (!group.fullScore && (!song.section || song.section === "prime")) {
+      const src = fullScoreTrackUrl(song.parts[0]?.embed);
+      if (src) group.fullScore = {
+        title: group.title, section: "ensemble", partLabel: "全パート",
+        notice: song.notice, iframeOnly: true, parts: [{ src }]
+      };
     }
     group.sections[song.section || "prime"].push(song);
     Object.entries(additionalFlatParts[song.id] || {}).forEach(([section, flatName]) => {
@@ -1423,6 +1442,12 @@
     selectedGroup = group;
     selectedSection = null;
     showMenu("parts", group.title, "パートを選んでください", "曲一覧に戻る");
+
+    if (group.fullScore) {
+      addMenuCard("全パート", () => openScore(group.fullScore), {
+        section: "ensemble", subtitle: "横スクロールで見る"
+      });
+    }
 
     Object.entries(sectionNames).forEach(([section, name]) => {
       const variants = group.sections[section];
