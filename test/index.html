@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>楽譜ビューア | SDKテスト</title>
+<title>楽譜ビューア | 小節ジャンプ試験</title>
 <base href="/">
 <meta name="robots" content="noindex, nofollow">
   <!-- The test page does not install the production web app. -->
@@ -929,9 +929,11 @@
   .measure-status { flex-basis:100%; text-align:center; font-size:12px; }
   .measure-status:empty { display:none; }
   .measure-panel button[hidden] { display:none !important; }
-  .measure-swipe-sheet { position:absolute; inset:0; z-index:5; touch-action:pan-y; cursor:ns-resize; }
-  .measure-swipe-sheet[hidden] { display:none !important; }
-  .score-body.measure-jumped { overflow-y:auto; overflow-anchor:none; scrollbar-width:none; }
+  .score-body.measure-jumped { overflow-y:hidden; overflow-anchor:none; }
+  #measure-rail { position:absolute; z-index:8; top:8px; right:2px; bottom:88px; width:32px; display:grid; place-items:center; touch-action:none; cursor:ns-resize; user-select:none; }
+  #measure-rail::before { content:""; position:absolute; inset:0 5px; border-radius:999px; border:1px solid #4870a444; background:#e3edfcba; }
+  .measure-rail-handle { position:relative; display:grid; place-items:center; width:24px; height:43px; border-radius:100px; background:#1c4c8a; color:#fff; font:700 17px system-ui; box-shadow:0 1px 5px #1d346655; pointer-events:none; }
+  #measure-rail:focus-visible { outline:2px solid #1c4c8a; outline-offset:1px; border-radius:10px; }
   .score-body.measure-jumped::-webkit-scrollbar { display:none; }
   .score-body.measure-jumped .iframe-wrap { flex:0 0 auto; }
   .measure-marker { position:absolute; pointer-events:none; width:14px; height:14px; border:3px solid #964800; border-radius:50%; background:#fff3c8; transform:translate(-50%, -50%); z-index:2; box-shadow:0 0 0 2px white; }
@@ -939,14 +941,6 @@
 
   #category-screen .phone-share { display:none !important; }
   .sdk-test-label { color: #173563; font-size:.9rem; margin:6px 0; }
-  #sdk-test-panel { flex:0 0 auto; padding:6px 10px; border-bottom:1px solid var(--border); background:var(--bg); color:var(--text); }
-  #sdk-test-panel[hidden] { display:none; }
-  #sdk-test-panel summary { font-size:13px; font-weight:700; cursor:pointer; padding:5px 0; }
-  .sdk-test-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:4px 0; }
-  .sdk-test-row button,.sdk-test-row input,.sdk-test-row select { font:inherit; color:var(--text); background:var(--bg-soft); min-height:36px; padding:4px 7px; border:1px solid var(--border); border-radius:7px; }
-  .sdk-test-row input { width:62px; }
-  #sdk-test-state { font-size:12px; }
-  #sdk-test-position { font-size:12px; font-variant-numeric: tabular-nums; }
 </style>
 <script>
   const isMobileDevice = navigator.userAgentData?.mobile ||
@@ -970,7 +964,7 @@
   <div id="category-screen">
     <div class="menu-header">
       <h1>♪ 楽譜ライブラリ</h1>
-      <div class="sdk-test-label">SDKテスト版 · <a href="/">通常版へ</a></div>
+      <div class="sdk-test-label">小節ジャンプ試験版 · <a href="/">通常版へ</a></div>
       <p hidden>分類を選んでください</p>
       <p class="service-desc" hidden>ギター部で利用する楽譜を整理・検索・共有するためのサービスです。</p>
       <figure class="phone-share">
@@ -1057,36 +1051,17 @@
       </div>
     </div>
 
-    <details id="sdk-test-panel" hidden open>
-      <summary>Flat SDKテスト</summary>
-      <div class="sdk-test-row">
-        <label for="sdk-test-bar">小節</label>
-        <input id="sdk-test-bar" type="number" min="1" inputmode="numeric" value="20" data-sdk-action disabled>
-        <button type="button" id="sdk-test-jump" data-sdk-action disabled>移動</button>
-        <button type="button" id="sdk-test-play" data-sdk-action disabled>再生</button>
-        <button type="button" id="sdk-test-pause" data-sdk-action disabled>一時停止</button>
-        <button type="button" id="sdk-test-stop" data-sdk-action disabled>停止</button>
-        <select aria-label="再生速度" id="sdk-test-speed" data-sdk-action disabled>
-          <option value="0.5">0.5倍</option><option value="0.8">0.8倍</option>
-          <option value="1" selected>1倍</option><option value="1.2">1.2倍</option>
-        </select>
-      </div>
-      <div class="sdk-test-row">
-        <output id="sdk-test-state" role="status">SDK接続待ち</output>
-        <span id="sdk-test-position"></span>
-      </div>
-    </details>
     <form class="measure-panel" id="measure-panel" hidden>
       <label for="measure-number">小節番号</label>
       <input id="measure-number" type="number" min="1" max="500" step="1" inputmode="numeric" required>
       <button type="submit" class="back-btn" id="measure-go">移動</button>
-      <button type="button" class="back-btn" id="measure-swipe" hidden>譜面を選ぶ・再生する</button>
       <button type="button" class="back-btn" id="measure-reset">表示を戻す</button>
       <span id="measure-status" class="measure-status" role="status" aria-live="polite"></span>
     </form>
     <div class="score-workspace" id="score-workspace">
       <div class="score-main">
         <div class="score-body" id="score-body"></div>
+        <div id="measure-rail" role="scrollbar" aria-label="譜面を上下にスクロール" aria-controls="score-body" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" hidden><span class="measure-rail-handle" aria-hidden="true">↕</span></div>
         <div class="chord-overlay">
           <button type="button" class="back-btn chord-toggle" id="chord-toggle"
             aria-label="コード表" aria-expanded="false" aria-controls="chord-panel">
@@ -1580,16 +1555,15 @@
 
 
   // Only measure the existing public embed in a separate browser, never a visitor's screen.
-  // Temporary pause: keep the implementation without exposing it in production.
-  const measureApi = null;
+  const measureApi = '/flat-view-measure/v1/jump';
   const measureOpen = document.getElementById('measure-open');
   const measurePanel = document.getElementById('measure-panel');
   const measureNumber = document.getElementById('measure-number');
   const measureGo = document.getElementById('measure-go');
-  const measureSwipe = document.getElementById('measure-swipe');
+  const measureRail = document.getElementById('measure-rail');
   const measureStatus = document.getElementById('measure-status');
   let measureRequest = null, jumpPlacement = null;
-  let markerTimer = 0;
+  let markerTimer = 0, railDrag = null, railFrame = 0;
   function hideMeasureMarker() {
     clearTimeout(markerTimer);
     jumpPlacement?.marker.remove();
@@ -1612,7 +1586,6 @@
     hideMeasureMarker();
     jumpPlacement = null;
     if (current) {
-      current.swipeLayer?.remove();
       current.wrap.style.height = '';
       scoreBody.classList.remove('measure-jumped');
       scoreBody.scrollTop = 0;
@@ -1620,48 +1593,63 @@
       if (remount && f) f.replaceWith(f.cloneNode(false));
     }
     measureStatus.textContent = '';
-    updateMeasureSwipe();
+    measureRail.hidden=true;
+    railDrag=null;
+    if(railFrame) cancelAnimationFrame(railFrame);
+    railFrame=0;
     showMeasurePanel(false);
   }
   function updateMeasureButton() {
     measureOpen.hidden = !measureApi || currentScoreLayout !== 'page' || !currentSong || currentSong.parts.length !== 1 || !oneFrame();
   }
-  function updateMeasureSwipe() {
-    measureSwipe.hidden = !jumpPlacement?.swiping;
-  }
-  function finishMeasureSwipe() {
-    const j=jumpPlacement;
-    if(!j?.swiping)return;
-    hideMeasureMarker();
-    const wrapTop=Math.round(j.wrap.getBoundingClientRect().top-scoreBody.getBoundingClientRect().top+scoreBody.scrollTop);
-    j.scrollY=Math.max(0,scoreBody.scrollTop-wrapTop);
-    j.swiping=false;
-    j.swipeLayer.remove();
-    alignMeasure();
-    updateMeasureSwipe();
-    measureStatus.textContent='表示位置はそのまま。音符をタップして ▶︎。';
-  }
-  measureSwipe.addEventListener('click',finishMeasureSwipe);
   function alignMeasure() {
     const j=jumpPlacement;
     if(!j) return;
-    if (Math.abs(j.wrap.clientWidth-j.width)>1) { resetMeasure(true); return; }
-    const wrapTop = Math.round(j.wrap.getBoundingClientRect().top - scoreBody.getBoundingClientRect().top + scoreBody.scrollTop);
-    const y = j.scrollY ?? Math.max(0, j.y-38);
-    const top = scoreBody.scrollTop;
-    const height = Math.max(300, scoreBody.clientHeight+y, j.swiping ? j.fullHeight : 0) + 'px';
-    if (j.wrap.style.height !== height) j.wrap.style.height = height;
-    if (j.arriving) {
-      scoreBody.scrollTop = wrapTop + y;
-      j.arriving = false;
-    } else if (scoreBody.scrollTop !== top) {
-      scoreBody.scrollTop = top;
-    }
+    if(Math.abs(j.wrap.clientWidth-j.width)>1){resetMeasure(true);return;}
+    const viewport=scoreBody.clientHeight;
+    const cap=j.fullHeight?Math.max(j.arrivalY,j.fullHeight-viewport+48):j.arrivalY;
+    const y=Math.min(cap,Math.max(0,Math.round(j.scrollY)));
+    const wrapTop=Math.round(j.wrap.getBoundingClientRect().top-scoreBody.getBoundingClientRect().top+scoreBody.scrollTop);
+    const height=Math.max(300,viewport+y)+'px';
+    if(j.wrap.style.height!==height)j.wrap.style.height=height;
+    scoreBody.scrollTop=wrapTop+y;
+    measureRail.setAttribute('aria-valuenow',String(cap?Math.round(y/cap*100):0));
   }
+  function panScore(y){
+    const j=jumpPlacement;
+    if(!j?.fullHeight||!Number.isFinite(y))return;
+    j.scrollY=Math.min(Math.max(j.arrivalY,j.fullHeight-scoreBody.clientHeight+48),Math.max(0,y));
+    hideMeasureMarker();
+    if(!railFrame)railFrame=requestAnimationFrame(()=>{railFrame=0;alignMeasure();});
+  }
+  measureRail.addEventListener('pointerdown',ev=>{
+    if(!jumpPlacement?.fullHeight||railDrag||ev.button!==0)return;
+    ev.preventDefault();
+    railDrag={id:ev.pointerId,start:ev.clientY,offset:jumpPlacement.scrollY};
+    measureRail.setPointerCapture(ev.pointerId);
+  });
+  measureRail.addEventListener('pointermove',ev=>{
+    if(railDrag?.id===ev.pointerId)panScore(railDrag.offset+railDrag.start-ev.clientY);
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])measureRail.addEventListener(type,ev=>{
+    if(railDrag?.id===ev.pointerId)railDrag=null;
+  });
+  measureRail.addEventListener('wheel',ev=>{
+    if(!jumpPlacement?.fullHeight)return;
+    ev.preventDefault();
+    const unit=ev.deltaMode===1?16:ev.deltaMode===2?scoreBody.clientHeight:1;
+    panScore(jumpPlacement.scrollY+unit*ev.deltaY);
+  },{passive:false});
+  measureRail.addEventListener('keydown',ev=>{
+    const j=jumpPlacement;if(!j?.fullHeight)return;
+    const deltas={ArrowDown:58,ArrowUp:-58,PageDown:scoreBody.clientHeight*.8,PageUp:-scoreBody.clientHeight*.8};
+    if(!(ev.key in deltas)&&ev.key!=='Home'&&ev.key!=='End')return;
+    ev.preventDefault();
+    panScore(ev.key==='Home'?0:ev.key==='End'?j.fullHeight:j.scrollY+deltas[ev.key]);
+  });
   new ResizeObserver(alignMeasure).observe(scoreBody);
   measureOpen.addEventListener('click',()=>{
     if(!measureApi) return;
-    if(!measurePanel.hidden) finishMeasureSwipe();
     showMeasurePanel(measurePanel.hidden);
     if(!measurePanel.hidden) measureNumber.focus();
   });
@@ -1688,27 +1676,18 @@
          !Number.isFinite(pos.x)||pos.x<0||pos.x>width)throw Error('response');
       if(Math.round(f.getBoundingClientRect().width)!==width){measureStatus.textContent='表示幅が変わりました。もう一度お試しください。';return;}
       hideMeasureMarker();
-      jumpPlacement?.swipeLayer?.remove();
       const wrap=f.parentElement, marker=document.createElement('div');
       marker.className='measure-marker';
       marker.style.left=pos.x+'px'; marker.style.top=pos.y+'px';
       marker.title=n+'小節目の開始位置';
       wrap.appendChild(marker);
       const fullHeight = Number.isInteger(pos.fullHeight) && pos.fullHeight>0 ? Math.min(pos.fullHeight,44000) : 0;
-      jumpPlacement={wrap,marker,y:pos.y,width,arriving:true,fullHeight,swiping:!!fullHeight};
-      if(fullHeight){
-        const layer=document.createElement('div');
-        layer.className='measure-swipe-sheet';
-        layer.setAttribute('aria-hidden','true');
-        wrap.appendChild(layer);
-        jumpPlacement.swipeLayer=layer;
-      }
-      updateMeasureSwipe();
+      const arrivalY=Math.max(0,pos.y-38);
+      jumpPlacement={wrap,marker,width,fullHeight,arrivalY,scrollY:arrivalY};
+      measureRail.hidden=!fullHeight;
       markerTimer=setTimeout(hideMeasureMarker,2000);
       scoreBody.classList.add('measure-jumped');
-      measureStatus.textContent=fullHeight ? n+'小節目の段に移動しました。そのまま上下にスワイプできます。' : n+'小節目の段に移動しました。再生は音符をタップして ▶︎。';
-      const next=f.cloneNode(false);
-      f.replaceWith(next);
+      measureStatus.textContent=fullHeight ? n+'小節目付近へ移動。右端の ↕ で上下移動。再生は音符をタップして ▶︎。' : n+'小節目付近へ移動。再生は音符をタップして ▶︎。';
       alignMeasure();
       requestAnimationFrame(alignMeasure);
     }catch{
@@ -1763,8 +1742,6 @@
       const url = new URL(src);
       if (url.origin !== "https://flat.io" || !url.pathname.startsWith("/embed/")) return src;
       url.searchParams.set("layout", layout);
-      url.searchParams.set("jsapi", "true");
-      url.searchParams.set("appId", "6b1567008e900ad937139b4f");
       return url.href;
     } catch {
       return src;
@@ -2276,107 +2253,6 @@ ${imagesHtml}
   printBtn.addEventListener("click", printScore);
 
   // This is a fixed trial snapshot; it never redirects to the production page.
-</script>
-<script src="https://prod.flat-cdn.com/embed-js/v2.12.1/embed.min.js"></script>
-<script>
-(() => {
-  const g=id=>document.getElementById("sdk-test-"+id);
-  const panel=g("panel"), bar=g("bar"), state=g("state"), position=g("position"), speed=g("speed");
-  const actions=[...panel.querySelectorAll("[data-sdk-action]")];
-  let shown=null, connection=null, busy=false, latest=0, playing=false;
-  function lock(value){for(const a of actions)a.disabled=value;}
-  function say(text){state.textContent=text;}
-  function showPosition(index){if(index!==latest){latest=index;position.textContent=index>0?index+"小節目":"";}}
-  function wait(p,ms=5500){
-    let timer;
-    return Promise.race([p,new Promise((_,no)=>timer=setTimeout(()=>no(Error("SDK timeout")),ms))]).finally(()=>clearTimeout(timer));
-  }
-  function current(c){return connection===c && shown===c.frame && c.frame.isConnected;}
-  async function bind(){
-    const all=scoreBody.querySelectorAll(".iframe-wrap > iframe");
-    const frame=all.length===1 ? all[0] : null;
-    if(frame===shown)return;
-    shown=frame;busy=false;playing=false;connection=null;
-    panel.hidden=!frame;lock(true);showPosition(0);speed.value="1";
-    if(!frame)return;
-    say("Flat SDKに接続中…"); delete bar.dataset.measures;
-    const make=window.Flat?.Embed;
-    if(!make){say("SDKを読み込めません。Flat標準の操作バーを使えます。");return;}
-    let url;
-    try{url=new URL(frame.src);}catch{return;}
-    if(url.origin!=="https://flat.io"||!url.searchParams.has("jsapi")){
-      say("この譜面はFlat標準の操作バーを使ってください。");return;
-    }
-    const e=new make(frame), c={frame,e,ready:false};connection=c;
-    try{
-      await wait(e.ready(),11000);
-      if(!current(c))return;
-      // ready() is just the messaging handshake; the score may still be loading.
-      let cur, err;
-      for(let attempt=0;attempt<4&&current(c);attempt++){
-        try{
-          cur=await wait(e.getCursorPosition(),2700);
-          if(Number.isInteger(cur?.measureIdx))break;
-          err=Error("Score not ready");
-        }catch(ex){
-          err=ex;
-          if(/auth|permission|denied|license|billing|subscription|plan|unavailable method/i.test(String(ex?.message)))throw ex;
-        }
-        await new Promise(r=>setTimeout(r,650));
-      }
-      if(!current(c))return;
-      if(!Number.isInteger(cur?.measureIdx))throw err||Error("Score not ready");
-      const measures=await wait(e.getMeasuresUuids(),2200).catch(()=>null);
-      if(!current(c))return;
-      const list=Array.isArray(measures)?measures:measures?.measureUuids;
-      const count=Array.isArray(list)&&list.length?list.length:500;
-      bar.max=String(count);bar.dataset.measures=String(count);bar.value=String(Math.min(count,20));
-      const follows=(type,fn)=>e.on(type,d=>{if(current(c))fn(d);});
-      follows("play",()=>{playing=true;say("再生中");});
-      follows("pause",()=>{playing=false;say("一時停止中");});
-      follows("stop",()=>{playing=false;say("停止");});
-      follows("playbackPosition",d=>{if(playing&&Number.isInteger(d?.currentMeasure))showPosition(d.currentMeasure+1);});
-      follows("cursorPosition",d=>{if(!playing&&Number.isInteger(d?.measureIdx))showPosition(d.measureIdx+1);});
-      if(Number.isInteger(cur?.measureIdx))showPosition(cur.measureIdx+1);
-      c.ready=true;lock(false);say("SDK接続済み");
-    }catch(err){
-      if(current(c)){
-        const detail=String(err?.message||"unknown").split("\n")[0].slice(0,140);
-        say(/current plan|upgrade|subscription|billing/i.test(detail)
-          ? "現在のFlatプランでは、このサイトでSDK操作を使えません。Flat標準の操作バーは使えます。"
-          : "SDKに接続できません。Flat標準の操作バーを使えます。");
-        console.warn("Flat SDK connection:",detail);
-      }
-    }
-  }
-  async function run(fn){
-    const c=connection;if(!c?.ready||busy)return;
-    busy=true;
-    try{await fn(c.e,c);}
-    catch(err){if(current(c)){say("操作できませんでした。再試行するか、Flat標準の操作バーを使ってください。");console.warn("Flat SDK operation:",String(err?.message||"unknown").split("\n")[0].slice(0,140));}}
-    finally{if(current(c))busy=false;}
-  }
-  function jump(){
-    run(async(e,c)=>{
-      const n=bar.valueAsNumber;
-      if(!Number.isInteger(n)||n<1||n>Number(bar.dataset.measures)){say("1〜"+bar.dataset.measures+"の小節番号を入力してください。");return;}
-      if(playing)await wait(e.pause());
-      // Reset the note index so moving between measures with different note counts works.
-      await wait(e.setCursorPosition({measureIdx:n-1,noteIdx:0}));
-      await wait(e.scrollToCursor());
-      const pos=await wait(e.getCursorPosition());
-      if(current(c)){showPosition(pos.measureIdx+1);say((pos.measureIdx+1)+"小節目に移動");}
-    });
-  }
-  g("jump").onclick=jump;
-  bar.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();jump();}});
-  g("play").onclick=()=>run(e=>wait(e.play()));
-  g("pause").onclick=()=>run(e=>wait(e.pause()));
-  g("stop").onclick=()=>run(e=>wait(e.stop()));
-  speed.onchange=()=>run(async(e,c)=>{await wait(e.setPlaybackSpeed(Number(speed.value)));const value=await wait(e.getPlaybackSpeed());if(current(c))say(value+"倍速");});
-  new MutationObserver(bind).observe(scoreBody,{subtree:true,childList:true});
-  bind();
-})();
 </script>
 </body>
 </html>
