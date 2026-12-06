@@ -1016,7 +1016,7 @@
       <label for="measure-number">小節番号</label>
       <input id="measure-number" type="number" min="1" max="500" step="1" inputmode="numeric" required>
       <button type="submit" class="back-btn" id="measure-go">移動</button>
-      <button type="button" class="back-btn" id="measure-swipe" aria-pressed="false" hidden>↕ 譜面を動かす</button>
+      <button type="button" class="back-btn" id="measure-swipe" hidden>譜面を選ぶ・再生する</button>
       <button type="button" class="back-btn" id="measure-reset">表示を戻す</button>
       <span id="measure-status" class="measure-status" role="status" aria-live="polite"></span>
     </form>
@@ -1561,31 +1561,21 @@
     measureOpen.hidden = !measureApi || currentScoreLayout !== 'page' || !currentSong || currentSong.parts.length !== 1 || !oneFrame();
   }
   function updateMeasureSwipe() {
-    measureSwipe.hidden = !jumpPlacement || !jumpPlacement.fullHeight;
-    measureSwipe.setAttribute('aria-pressed',String(!!jumpPlacement?.swiping));
-    measureSwipe.textContent = jumpPlacement?.swiping ? '譜面を選ぶ・再生する' : '↕ 譜面を動かす';
+    measureSwipe.hidden = !jumpPlacement?.swiping;
   }
-  function setMeasureSwipe(on) {
+  function finishMeasureSwipe() {
     const j=jumpPlacement;
-    if(!j || !j.fullHeight || j.swiping===on)return;
+    if(!j?.swiping)return;
     hideMeasureMarker();
     const wrapTop=Math.round(j.wrap.getBoundingClientRect().top-scoreBody.getBoundingClientRect().top+scoreBody.scrollTop);
-    const y=Math.max(0,scoreBody.scrollTop-wrapTop);
-    j.swiping=on;
-    j.scrollY=y;
-    if(on && !j.swipeLayer){
-      const layer=document.createElement('div');
-      layer.className='measure-swipe-sheet';
-      layer.setAttribute('aria-hidden','true');
-      j.wrap.appendChild(layer);
-      j.swipeLayer=layer;
-    }
-    j.swipeLayer.hidden=!on;
+    j.scrollY=Math.max(0,scoreBody.scrollTop-wrapTop);
+    j.swiping=false;
+    j.swipeLayer.remove();
     alignMeasure();
     updateMeasureSwipe();
-    measureStatus.textContent=on ? '譜面の上を上下になぞれます。音符を選ぶときは再生表示へ。' : '表示位置はそのまま。音符をタップして ▶︎。';
+    measureStatus.textContent='表示位置はそのまま。音符をタップして ▶︎。';
   }
-  measureSwipe.addEventListener('click',()=>setMeasureSwipe(!jumpPlacement?.swiping));
+  measureSwipe.addEventListener('click',finishMeasureSwipe);
   function alignMeasure() {
     const j=jumpPlacement;
     if(!j) return;
@@ -1604,7 +1594,7 @@
   }
   new ResizeObserver(alignMeasure).observe(scoreBody);
   measureOpen.addEventListener('click',()=>{
-    if(!measurePanel.hidden && jumpPlacement?.swiping) setMeasureSwipe(false);
+    if(!measurePanel.hidden) finishMeasureSwipe();
     showMeasurePanel(measurePanel.hidden);
     if(!measurePanel.hidden) measureNumber.focus();
   });
@@ -1638,11 +1628,18 @@
       marker.title=n+'小節目の開始位置';
       wrap.appendChild(marker);
       const fullHeight = Number.isInteger(pos.fullHeight) && pos.fullHeight>0 ? Math.min(pos.fullHeight,44000) : 0;
-      jumpPlacement={wrap,marker,y:pos.y,width,arriving:true,fullHeight,swiping:false};
+      jumpPlacement={wrap,marker,y:pos.y,width,arriving:true,fullHeight,swiping:!!fullHeight};
+      if(fullHeight){
+        const layer=document.createElement('div');
+        layer.className='measure-swipe-sheet';
+        layer.setAttribute('aria-hidden','true');
+        wrap.appendChild(layer);
+        jumpPlacement.swipeLayer=layer;
+      }
       updateMeasureSwipe();
       markerTimer=setTimeout(hideMeasureMarker,2000);
       scoreBody.classList.add('measure-jumped');
-      measureStatus.textContent=fullHeight ? n+'小節目の段に移動しました。スワイプが効かないときは「↕ 譜面を動かす」。' : n+'小節目の段に移動しました。再生は音符をタップして ▶︎。';
+      measureStatus.textContent=fullHeight ? n+'小節目の段に移動しました。そのまま上下にスワイプできます。' : n+'小節目の段に移動しました。再生は音符をタップして ▶︎。';
       const next=f.cloneNode(false);
       f.replaceWith(next);
       alignMeasure();
