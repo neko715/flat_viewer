@@ -977,8 +977,10 @@
 
 <script>
   // pdf.js の Worker を設定
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
 
   // 曲データ
   const songs = [
@@ -1246,7 +1248,7 @@
     let group = songGroups.find(g => g.category === song.category && g.title === title);
     if (!group) {
       group = {
-        title, category: song.category,
+        id: song.id, title, category: song.category,
         sections: Object.fromEntries(Object.keys(sectionNames).map(key => [key, []]))
       };
       songGroups.push(group);
@@ -1340,7 +1342,7 @@
     document.getElementById("chord-category-card")?.focus();
   }
 
-  chordFullBack.addEventListener("click", closeChordScreen);
+  chordFullBack.addEventListener("click", goUp);
   const CHORD_MIN = 15;
   const CHORD_MAX = 80;
   let chordWidth = 25;
@@ -1422,12 +1424,6 @@
   // 現在表示中の曲（印刷対象のPDFを特定するために使用）
   let currentSong = null;
 
-  let currentCategory = null;
-  let selectedGroup = null;
-  let selectedSection = null;
-  let menuMode = "songs";
-  let songListScroll = 0;
-
   function renderCategories() {
     setSectionTheme(null);
     categoryGrid.innerHTML = "";
@@ -1444,7 +1440,7 @@
         </span>
         <span class="icon">♪</span>
       `;
-      card.addEventListener("click", () => openCategory(cat));
+      card.addEventListener("click", () => goToView([cat.id]));
       categoryGrid.appendChild(card);
     });
 
@@ -1461,14 +1457,11 @@
         </svg>
       </span>
     `;
-    chordCard.addEventListener("click", openChordScreen);
+    chordCard.addEventListener("click", () => goToView(["chords"]));
     categoryGrid.appendChild(chordCard);
   }
 
-  renderCategories();
-
   function showMenu(mode, title, description, backLabel) {
-    menuMode = mode;
     setSectionTheme(null);
     menuTitle.textContent = title;
     menuDescription.textContent = description;
@@ -1506,11 +1499,7 @@
     menuGrid.appendChild(card);
   }
 
-  function openCategory(cat, restoreScroll = false) {
-    currentCategory = cat;
-    selectedGroup = null;
-    selectedSection = null;
-    if (!restoreScroll) songListScroll = 0;
+  function openCategory(cat) {
     showMenu("songs", `♪ ${cat.title}`, "曲を選んでください", "分類に戻る");
 
     const groups = songGroups.filter(g => g.category === cat.id);
@@ -1522,21 +1511,15 @@
     }
 
     groups.forEach(group => {
-      addMenuCard(group.title, () => {
-        songListScroll = menuScreen.scrollTop;
-        openParts(group);
-      });
+      addMenuCard(group.title, () => goToView([cat.id, group.id]));
     });
-    menuScreen.scrollTop = songListScroll;
   }
 
   function openParts(group) {
-    selectedGroup = group;
-    selectedSection = null;
     showMenu("parts", group.title, "パートを選んでください", "曲一覧に戻る");
 
     if (group.fullScore) {
-      addMenuCard("全パート", () => openScore(group.fullScore), {
+      addMenuCard("全パート", () => goToView([group.category, group.id, "ensemble"]), {
         section: "ensemble", subtitle: "横スクロールで見る"
       });
     }
@@ -1545,10 +1528,7 @@
       const variants = group.sections[section];
       if (!variants.length) return;
       const menuLabel = variants.length === 1 ? variants[0].partLabel || name : name;
-      addMenuCard(menuLabel, () => {
-        if (variants.length === 1) openScore(variants[0]);
-        else if (variants.length > 1) openVariants(group, section);
-      }, {
+      addMenuCard(menuLabel, () => goToView([group.category, group.id, section]), {
         section,
         subtitle: variants.length > 1 ? `${variants.length}種類の楽譜` : "楽譜を見る"
       });
@@ -1556,30 +1536,14 @@
   }
 
   function openVariants(group, section) {
-    selectedGroup = group;
-    selectedSection = section;
     showMenu("variants", group.title, `${sectionNames[section]}の楽譜を選んでください`, "パートに戻る");
-    group.sections[section].forEach(song =>
-      addMenuCard(song.title, () => openScore(song), { section }));
+    group.sections[section].forEach((song, index) =>
+      addMenuCard(song.title, () => goToView([
+        group.category, group.id, section, song.id || String(index + 1)
+      ]), { section }));
   }
 
-  function closeMenu() {
-    if (menuMode === "variants") {
-      openParts(selectedGroup);
-    } else if (menuMode === "parts") {
-      openCategory(currentCategory, true);
-    } else {
-      menuScreen.style.display = "none";
-      categoryScreen.style.display = "flex";
-      menuGrid.innerHTML = "";
-      currentCategory = null;
-      selectedGroup = null;
-      selectedSection = null;
-      setSectionTheme(null);
-    }
-  }
-
-  menuBackBtn.addEventListener("click", closeMenu);
+  menuBackBtn.addEventListener("click", goUp);
 
   function openScore(song) {
     currentSong = song;
@@ -1637,6 +1601,8 @@
       scoreBody.appendChild(wrap);
     });
 
+    categoryScreen.style.display = "none";
+    chordScreen.style.display = "none";
     menuScreen.style.display = "none";
     scoreScreen.style.display = "flex";
     scoreBody.scrollTop = 0;
@@ -1655,13 +1621,123 @@
 
     setChordOpen(false);
     scoreScreen.style.display = "none";
-    menuScreen.style.display = "flex";
     scoreBody.innerHTML = "";
     currentSong = null;
     setSectionTheme(null);
   }
 
-  backBtn.addEventListener("click", closeScore);
+  backBtn.addEventListener("click", goUp);
+
+  // Keep each screen in the top-level browser history (including swipe back).
+  // A same-document URL keeps relative assets, PDF links and PWA scope intact.
+  const VIEW_PARAM = "view";
+  let activeView = [];
+  let goingBack = false;
+  const viewScroll = new Map();
+
+  function routeFromUrl() {
+    const view = new URL(location.href).searchParams.get(VIEW_PARAM);
+    const [category, song, section, variant, ...extra] = view ? view.split("/") : [];
+    if (category === "chords") return ["chords"];
+    if (!categoryDefs.some(cat => cat.id === category)) return [];
+    const group = songGroups.find(g => g.category === category && g.id === song);
+    if (!group) return [category];
+    const route = [category, song];
+    if (section === "ensemble" && group.fullScore) return [...route, section];
+    const variants = Object.hasOwn(group.sections, section) ? group.sections[section] : [];
+    if (!variants.length) return route;
+    route.push(section);
+    if (variants.length > 1 && variant && !extra.length &&
+        variants.some((score, index) => (score.id || String(index + 1)) === variant)) {
+      route.push(variant);
+    }
+    return route;
+  }
+
+  function urlForView(route) {
+    const url = new URL(location.href);
+    if (route.length) url.searchParams.set(VIEW_PARAM, route.join("/"));
+    else if (url.searchParams.has(VIEW_PARAM)) url.searchParams.delete(VIEW_PARAM);
+    return url;
+  }
+
+  function saveViewScroll() {
+    const scroller = currentSong ? scoreBody :
+      menuScreen.style.display === "flex" ? menuScreen : null;
+    if (scroller) viewScroll.set(activeView.join("/"), scroller.scrollTop);
+  }
+
+  function showView(route) {
+    const restoreChordFocus = activeView[0] === "chords" && !route.length;
+    saveViewScroll();
+    if (currentSong) closeScore(); // Detach the old embed and stop playback.
+    if (activeView[0] === "chords") closeChordScreen();
+    activeView = route;
+
+    const [category, song, section, variant] = route;
+    if (!category) {
+      categoryScreen.style.display = "flex";
+      menuScreen.style.display = "none";
+      scoreScreen.style.display = "none";
+      chordScreen.style.display = "none";
+      setSectionTheme(null);
+      if (restoreChordFocus) document.getElementById("chord-category-card")?.focus();
+      return;
+    }
+    if (category === "chords") {
+      openChordScreen();
+      return;
+    }
+    const cat = categoryDefs.find(item => item.id === category);
+    const group = songGroups.find(g => g.category === category && g.id === song);
+    if (!group) {
+      openCategory(cat);
+    } else if (!section) {
+      openParts(group);
+    } else if (section === "ensemble") {
+      openScore(group.fullScore);
+    } else {
+      const variants = group.sections[section];
+      if (variants.length === 1) openScore(variants[0]);
+      else if (!variant) openVariants(group, section);
+      else openScore(variants.find((item, index) => (item.id || String(index + 1)) === variant));
+    }
+    const scroller = currentSong ? scoreBody : menuScreen;
+    scroller.scrollTop = viewScroll.get(route.join("/")) || 0;
+  }
+
+  function goToView(route) {
+    if (goingBack || route.join("/") === activeView.join("/")) return;
+    history.pushState({ flatViewParent: activeView.join("/") }, "", urlForView(route));
+    showView(route);
+  }
+
+  function goUp() {
+    if (goingBack || !activeView.length) return;
+    const parent = activeView.slice(0, -1);
+    if (history.state?.flatViewParent === parent.join("/")) {
+      goingBack = true;
+      history.back();
+    } else {
+      // Direct links have no preceding in-app entry; do not send users off-site.
+      history.replaceState(null, "", urlForView(parent));
+      showView(parent);
+    }
+  }
+
+  function restoreView() {
+    goingBack = false;
+    const route = routeFromUrl();
+    const canonical = urlForView(route);
+    if (canonical.href !== location.href) history.replaceState(null, "", canonical);
+    if (route.join("/") !== activeView.join("/")) showView(route);
+  }
+
+  history.scrollRestoration = "manual";
+  renderCategories();
+  restoreView();
+  window.addEventListener("popstate", restoreView);
+  window.addEventListener("pageshow", () => { goingBack = false; });
 
   function toggleFullscreen() {
     if (!document.fullscreenElement && !document.webkitFullscreenElement) {
@@ -1687,9 +1763,10 @@
   // 表示中の曲に対応するPDF（同一オリジン、 <song.id>.pdf ）を
   // pdf.js でcanvasに描画し、別ウィンドウを開いて印刷する。
   async function printScore() {
-    if (!currentSong || currentSong.iframeOnly) return;
+    const song = currentSong;
+    if (!song || song.iframeOnly) return;
 
-    const pdfUrl = `${currentSong.id}.pdf`;
+    const pdfUrl = `${song.id}.pdf`;
 
     setPrintButtonLoading(true);
     try {
@@ -1717,7 +1794,7 @@
         });
       }
 
-      openPrintWindow(pageImages, currentSong.title);
+      openPrintWindow(pageImages, song.title);
     } catch (err) {
       console.error("PDFの印刷準備に失敗しました:", err);
       alert(
@@ -1868,14 +1945,14 @@ ${imagesHtml}
       } else if (ownHtml !== loadedOwnHtml) {
         // 読み込んだ後に新しいデプロイが配信され始めた（タブが古くなった）
         // 通知は出さず、そのまま本番URLへ移動して最新版を読み直す
-        location.href = PRODUCTION_URL;
+        location.replace(new URL(location.search + location.hash, PRODUCTION_URL));
         return;
       }
 
       if (ownHtml !== latestHtml) {
         if (location.hostname !== "flat-view.pages.dev") {
           // デプロイURLで開いていて古い場合は、本番URLへ移動する
-          location.href = PRODUCTION_URL;
+          location.replace(new URL(location.search + location.hash, PRODUCTION_URL));
         }
         // 本番URLで開いている場合はデプロイの反映待ちなので何もしない
         return;
