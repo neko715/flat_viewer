@@ -2311,10 +2311,13 @@ ${imagesHtml}
     try{
       await wait(e.ready(),11000);
       if(!current(c))return;
-      const count=await wait(e.getNbMeasures());
-      const cur=await wait(e.getCursorPosition());
+      const [measures,cur]=await Promise.all([
+        wait(e.getMeasuresUuids(),2200).catch(()=>null),
+        wait(e.getCursorPosition(),3500).catch(()=>null)
+      ]);
       if(!current(c))return;
-      if(!Number.isInteger(count)||count<1)throw Error("missing measures");
+      const list=Array.isArray(measures)?measures:measures?.measureUuids;
+      const count=Array.isArray(list)&&list.length?list.length:500;
       bar.max=String(count);bar.dataset.measures=String(count);bar.value=String(Math.min(count,20));
       const follows=(type,fn)=>e.on(type,d=>{if(current(c))fn(d);});
       follows("play",()=>{playing=true;say("再生中");});
@@ -2324,8 +2327,8 @@ ${imagesHtml}
       follows("cursorPosition",d=>{if(!playing&&Number.isInteger(d?.measureIdx))showPosition(d.measureIdx+1);});
       if(Number.isInteger(cur?.measureIdx))showPosition(cur.measureIdx+1);
       c.ready=true;lock(false);say("SDK接続済み");
-    }catch{
-      if(current(c))say("SDKに接続できません。Flat標準の操作バーを使えます。");
+    }catch(err){
+      if(current(c)){say("SDKに接続できません。Flat標準の操作バーを使えます。"); console.warn("Flat SDK connection:",err?.message||"unknown");}
     }
   }
   async function run(fn){
