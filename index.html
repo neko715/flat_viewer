@@ -1628,16 +1628,14 @@
 
   backBtn.addEventListener("click", goUp);
 
-  // Keep each screen in the top-level browser history (including swipe back).
-  // A same-document URL keeps relative assets, PDF links and PWA scope intact.
-  const VIEW_PARAM = "view";
+  // Save screen changes in the browser history without changing the address.
+  const LEGACY_VIEW_PARAM = "view";
   let activeView = [];
   let goingBack = false;
   const viewScroll = new Map();
 
-  function routeFromUrl() {
-    const view = new URL(location.href).searchParams.get(VIEW_PARAM);
-    const [category, song, section, variant, ...extra] = view ? view.split("/") : [];
+  function validateRoute(value) {
+    const [category, song, section, variant, ...extra] = Array.isArray(value) ? value : [];
     if (category === "chords") return ["chords"];
     if (!categoryDefs.some(cat => cat.id === category)) return [];
     const group = songGroups.find(g => g.category === category && g.id === song);
@@ -1652,13 +1650,6 @@
       route.push(variant);
     }
     return route;
-  }
-
-  function urlForView(route) {
-    const url = new URL(location.href);
-    if (route.length) url.searchParams.set(VIEW_PARAM, route.join("/"));
-    else if (url.searchParams.has(VIEW_PARAM)) url.searchParams.delete(VIEW_PARAM);
-    return url;
   }
 
   function saveViewScroll() {
@@ -1708,7 +1699,7 @@
 
   function goToView(route) {
     if (goingBack || route.join("/") === activeView.join("/")) return;
-    history.pushState({ flatViewParent: activeView.join("/") }, "", urlForView(route));
+    history.pushState({ flatViewRoute: route, flatViewParent: activeView.join("/") }, "");
     showView(route);
   }
 
@@ -1720,16 +1711,24 @@
       history.back();
     } else {
       // Direct links have no preceding in-app entry; do not send users off-site.
-      history.replaceState(null, "", urlForView(parent));
+      history.replaceState({ flatViewRoute: parent }, "");
       showView(parent);
     }
   }
 
   function restoreView() {
     goingBack = false;
-    const route = routeFromUrl();
-    const canonical = urlForView(route);
-    if (canonical.href !== location.href) history.replaceState(null, "", canonical);
+    const state = history.state;
+    const url = new URL(location.href);
+    const legacyView = url.searchParams.get(LEGACY_VIEW_PARAM);
+    const route = validateRoute(state?.flatViewRoute ?? legacyView?.split("/"));
+    if (legacyView !== null) {
+      // Keep links from the previous release usable, then return to the original address.
+      url.searchParams.delete(LEGACY_VIEW_PARAM);
+      history.replaceState({ ...state, flatViewRoute: route }, "", url);
+    } else if (!Array.isArray(state?.flatViewRoute)) {
+      history.replaceState({ ...state, flatViewRoute: route }, "");
+    }
     if (route.join("/") !== activeView.join("/")) showView(route);
   }
 
