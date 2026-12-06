@@ -1515,7 +1515,8 @@
 
 
   // Only measure the existing public embed in a separate browser, never a visitor's screen.
-  const measureApi = '/flat-view-measure/v1/jump';
+  // Temporary pause: keep the implementation without exposing it in production.
+  const measureApi = null;
   const measureOpen = document.getElementById('measure-open');
   const measurePanel = document.getElementById('measure-panel');
   const measureNumber = document.getElementById('measure-number');
@@ -1594,6 +1595,7 @@
   }
   new ResizeObserver(alignMeasure).observe(scoreBody);
   measureOpen.addEventListener('click',()=>{
+    if(!measureApi) return;
     if(!measurePanel.hidden) finishMeasureSwipe();
     showMeasurePanel(measurePanel.hidden);
     if(!measurePanel.hidden) measureNumber.focus();
@@ -1601,7 +1603,7 @@
   document.getElementById('measure-reset').addEventListener('click',()=>resetMeasure(true));
   measurePanel.addEventListener('submit',async e=>{
     e.preventDefault();
-    if(measureRequest || currentScoreLayout!=='page') return;
+    if(!measureApi || measureRequest || currentScoreLayout!=='page') return;
     const f=oneFrame(), n=measureNumber.valueAsNumber;
     if(!f || !Number.isInteger(n) || n<1 || n>500)return;
     const u=new URL(f.src), width=Math.round(f.getBoundingClientRect().width);
