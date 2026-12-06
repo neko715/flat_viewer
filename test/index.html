@@ -2311,10 +2311,22 @@ ${imagesHtml}
     try{
       await wait(e.ready(),11000);
       if(!current(c))return;
-      const [measures,cur]=await Promise.all([
-        wait(e.getMeasuresUuids(),2200).catch(()=>null),
-        wait(e.getCursorPosition(),3500).catch(()=>null)
-      ]);
+      // ready() is just the messaging handshake; the score may still be loading.
+      let cur, err;
+      for(let attempt=0;attempt<4&&current(c);attempt++){
+        try{
+          cur=await wait(e.getCursorPosition(),2700);
+          if(Number.isInteger(cur?.measureIdx))break;
+          err=Error("Score not ready");
+        }catch(ex){
+          err=ex;
+          if(/auth|permission|denied|license|billing|subscription|plan|unavailable method/i.test(String(ex?.message)))throw ex;
+        }
+        await new Promise(r=>setTimeout(r,650));
+      }
+      if(!current(c))return;
+      if(!Number.isInteger(cur?.measureIdx))throw err||Error("Score not ready");
+      const measures=await wait(e.getMeasuresUuids(),2200).catch(()=>null);
       if(!current(c))return;
       const list=Array.isArray(measures)?measures:measures?.measureUuids;
       const count=Array.isArray(list)&&list.length?list.length:500;
@@ -2328,14 +2340,14 @@ ${imagesHtml}
       if(Number.isInteger(cur?.measureIdx))showPosition(cur.measureIdx+1);
       c.ready=true;lock(false);say("SDK接続済み");
     }catch(err){
-      if(current(c)){say("SDKに接続できません。Flat標準の操作バーを使えます。"); console.warn("Flat SDK connection:",err?.message||"unknown");}
+      if(current(c)){say("SDKに接続できません。Flat標準の操作バーを使えます。"); console.warn("Flat SDK connection:",String(err?.message||"unknown").split("\n")[0].slice(0,140));}
     }
   }
   async function run(fn){
     const c=connection;if(!c?.ready||busy)return;
     busy=true;
     try{await fn(c.e,c);}
-    catch{if(current(c))say("操作できませんでした。再試行するか、Flat標準の操作バーを使ってください。");}
+    catch(err){if(current(c)){say("操作できませんでした。再試行するか、Flat標準の操作バーを使ってください。");console.warn("Flat SDK operation:",String(err?.message||"unknown").split("\n")[0].slice(0,140));}}
     finally{if(current(c))busy=false;}
   }
   function jump(){
