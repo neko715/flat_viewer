@@ -895,7 +895,8 @@
   .measure-panel button { min-height:34px; }
   .measure-status { flex-basis:100%; text-align:center; font-size:12px; }
   .measure-status:empty { display:none; }
-  .score-body.measure-jumped { overflow-y:hidden; overflow-anchor:none; }
+  .score-body.measure-jumped { overflow-y:auto; overflow-anchor:none; scrollbar-width:none; }
+  .score-body.measure-jumped::-webkit-scrollbar { display:none; }
   .score-body.measure-jumped .iframe-wrap { flex:0 0 auto; }
   .measure-marker { position:absolute; pointer-events:none; width:14px; height:14px; border:3px solid #964800; border-radius:50%; background:#fff3c8; transform:translate(-50%, -50%); z-index:2; box-shadow:0 0 0 2px white; }
   @media (max-width:600px) { .measure-open { min-height:38px; font-size:12px; } }
@@ -1517,6 +1518,16 @@
   const measureGo = document.getElementById('measure-go');
   const measureStatus = document.getElementById('measure-status');
   let measureRequest = null, jumpPlacement = null;
+  let markerTimer = 0;
+  function hideMeasureMarker() {
+    clearTimeout(markerTimer);
+    jumpPlacement?.marker.remove();
+  }
+  // The Flat embed can scroll on its own or move its own playback cursor.
+  // Keep the marker as a short arrival cue, not as a second cursor.
+  window.addEventListener('blur', () => setTimeout(() => {
+    if (document.activeElement === oneFrame()) hideMeasureMarker();
+  }, 0));
   const oneFrame = () => scoreBody.querySelector('.iframe-wrap > iframe');
   function showMeasurePanel(show) {
     measurePanel.hidden = !show;
@@ -1527,9 +1538,9 @@
     measureRequest = null;
     measureGo.disabled = false;
     const current = jumpPlacement;
+    hideMeasureMarker();
     jumpPlacement = null;
     if (current) {
-      current.marker.remove();
       current.wrap.style.height = '';
       scoreBody.classList.remove('measure-jumped');
       scoreBody.scrollTop = 0;
@@ -1548,8 +1559,15 @@
     if (Math.abs(j.wrap.clientWidth-j.width)>1) { resetMeasure(true); return; }
     const wrapTop = Math.round(j.wrap.getBoundingClientRect().top - scoreBody.getBoundingClientRect().top + scoreBody.scrollTop);
     const y = Math.max(0, j.y-38);
-    j.wrap.style.height = Math.max(300, scoreBody.clientHeight+y) + 'px';
-    scoreBody.scrollTop = wrapTop + y;
+    const top = scoreBody.scrollTop;
+    const height = Math.max(300, scoreBody.clientHeight+y) + 'px';
+    if (j.wrap.style.height !== height) j.wrap.style.height = height;
+    if (j.arriving) {
+      scoreBody.scrollTop = wrapTop + y;
+      j.arriving = false;
+    } else if (scoreBody.scrollTop !== top) {
+      scoreBody.scrollTop = top;
+    }
   }
   new ResizeObserver(alignMeasure).observe(scoreBody);
   measureOpen.addEventListener('click',()=>{
@@ -1578,17 +1596,17 @@
       if(pos.measure!==n||pos.width!==width||!Number.isFinite(pos.y)||pos.y<0||pos.y>40000||
          !Number.isFinite(pos.x)||pos.x<0||pos.x>width)throw Error('response');
       if(Math.round(f.getBoundingClientRect().width)!==width){measureStatus.textContent='表示幅が変わりました。もう一度お試しください。';return;}
-      jumpPlacement?.marker.remove();
+      hideMeasureMarker();
       const wrap=f.parentElement, marker=document.createElement('div');
       marker.className='measure-marker';
       marker.style.left=pos.x+'px'; marker.style.top=pos.y+'px';
       marker.title=n+'小節目の開始位置';
       wrap.appendChild(marker);
-      jumpPlacement={wrap,marker,y:pos.y,width};
+      jumpPlacement={wrap,marker,y:pos.y,width,arriving:true};
+      markerTimer=setTimeout(hideMeasureMarker,2000);
       scoreBody.classList.add('measure-jumped');
       measureStatus.textContent=n+'小節目の段に移動しました。再生は音符をタップして ▶︎。';
       const next=f.cloneNode(false);
-      next.addEventListener('load',alignMeasure,{once:true});
       f.replaceWith(next);
       alignMeasure();
       requestAnimationFrame(alignMeasure);
