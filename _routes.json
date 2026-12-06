@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "include": [
+    "/flat-view-measure/v1/jump"
+  ],
+  "exclude": []
+}

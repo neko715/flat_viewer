@@ -887,6 +887,19 @@
       padding: 114px 16px 16px;
     }
   }
+
+  .measure-open { min-width: 0; min-height: 34px; padding: 0 7px; white-space: nowrap; }
+  .measure-open[hidden], .measure-panel[hidden] { display:none !important; }
+  .measure-panel { flex:0 0 auto; z-index:11; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; padding:7px 10px; background:var(--bg); color:var(--text); border-bottom:1px solid var(--border); }
+  .measure-panel input { width:75px; padding:6px; font:inherit; color:inherit; background:var(--bg-soft); border:1px solid var(--border); border-radius:6px; }
+  .measure-panel button { min-height:34px; }
+  .measure-status { flex-basis:100%; text-align:center; font-size:12px; }
+  .measure-status:empty { display:none; }
+  .score-body.measure-jumped { overflow-y:hidden; overflow-anchor:none; }
+  .score-body.measure-jumped .iframe-wrap { flex:0 0 auto; }
+  .measure-marker { position:absolute; pointer-events:none; width:14px; height:14px; border:3px solid #964800; border-radius:50%; background:#fff3c8; transform:translate(-50%, -50%); z-index:2; box-shadow:0 0 0 2px white; }
+  @media (max-width:600px) { .measure-open { min-height:38px; font-size:12px; } }
+
 </style>
 <script>
   const isMobileDevice = navigator.userAgentData?.mobile ||
@@ -975,6 +988,8 @@
           <button type="button" data-score-layout="page" aria-label="縦スクロール" aria-pressed="false">縦</button>
           <button type="button" data-score-layout="track" aria-label="横スクロール" aria-pressed="false">横</button>
         </div>
+
+        <button type="button" class="back-btn measure-open" id="measure-open" aria-expanded="false" aria-controls="measure-panel" hidden>小節</button>
         <button class="fullscreen-btn" id="print-btn" title="印刷">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="6 9 6 2 18 2 18 9"></polyline>
@@ -992,6 +1007,14 @@
         </button>
       </div>
     </div>
+
+    <form class="measure-panel" id="measure-panel" hidden>
+      <label for="measure-number">小節番号</label>
+      <input id="measure-number" type="number" min="1" max="500" step="1" inputmode="numeric" required>
+      <button type="submit" class="back-btn" id="measure-go">移動</button>
+      <button type="button" class="back-btn" id="measure-reset">表示を戻す</button>
+      <span id="measure-status" class="measure-status" role="status" aria-live="polite"></span>
+    </form>
     <div class="score-workspace" id="score-workspace">
       <div class="score-main">
         <div class="score-body" id="score-body"></div>
@@ -1485,6 +1508,98 @@
   let currentScoreLayout = null;
   const scoreLayoutChoices = new Map();
 
+
+  // Only measure the existing public embed in a separate browser, never a visitor's screen.
+  const measureApi = '/flat-view-measure/v1/jump';
+  const measureOpen = document.getElementById('measure-open');
+  const measurePanel = document.getElementById('measure-panel');
+  const measureNumber = document.getElementById('measure-number');
+  const measureGo = document.getElementById('measure-go');
+  const measureStatus = document.getElementById('measure-status');
+  let measureRequest = null, jumpPlacement = null;
+  const oneFrame = () => scoreBody.querySelector('.iframe-wrap > iframe');
+  function showMeasurePanel(show) {
+    measurePanel.hidden = !show;
+    measureOpen.setAttribute('aria-expanded',String(show));
+  }
+  function resetMeasure(remount) {
+    measureRequest?.abort();
+    measureRequest = null;
+    measureGo.disabled = false;
+    const current = jumpPlacement;
+    jumpPlacement = null;
+    if (current) {
+      current.marker.remove();
+      current.wrap.style.height = '';
+      scoreBody.classList.remove('measure-jumped');
+      scoreBody.scrollTop = 0;
+      const f = oneFrame();
+      if (remount && f) f.replaceWith(f.cloneNode(false));
+    }
+    measureStatus.textContent = '';
+    showMeasurePanel(false);
+  }
+  function updateMeasureButton() {
+    measureOpen.hidden = !measureApi || currentScoreLayout !== 'page' || !currentSong || currentSong.parts.length !== 1 || !oneFrame();
+  }
+  function alignMeasure() {
+    const j=jumpPlacement;
+    if(!j) return;
+    if (Math.abs(j.wrap.clientWidth-j.width)>1) { resetMeasure(true); return; }
+    const wrapTop = Math.round(j.wrap.getBoundingClientRect().top - scoreBody.getBoundingClientRect().top + scoreBody.scrollTop);
+    const y = Math.max(0, j.y-38);
+    j.wrap.style.height = Math.max(300, scoreBody.clientHeight+y) + 'px';
+    scoreBody.scrollTop = wrapTop + y;
+  }
+  new ResizeObserver(alignMeasure).observe(scoreBody);
+  measureOpen.addEventListener('click',()=>{
+    showMeasurePanel(measurePanel.hidden);
+    if(!measurePanel.hidden) measureNumber.focus();
+  });
+  document.getElementById('measure-reset').addEventListener('click',()=>resetMeasure(true));
+  measurePanel.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(measureRequest || currentScoreLayout!=='page') return;
+    const f=oneFrame(), n=measureNumber.valueAsNumber;
+    if(!f || !Number.isInteger(n) || n<1 || n>500)return;
+    const u=new URL(f.src), width=Math.round(f.getBoundingClientRect().width);
+    if(u.origin!=='https://flat.io' || !/^\/embed\/[a-f0-9]{24}$/.test(u.pathname)) return;
+    const ctl=new AbortController();
+    measureRequest=ctl;measureGo.disabled=true;measureStatus.textContent='譜面を確認中…';
+    const timer=setTimeout(()=>ctl.abort(),22000);
+    try{
+      const r=await fetch(measureApi,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({score:u.pathname.slice(7),part:u.searchParams.get('parts')||'',width,measure:n}),signal:ctl.signal});
+      if(measureRequest!==ctl||!f.isConnected)return;
+      if(r.status===429){measureStatus.textContent='ほかの検索を処理中です。数秒おいて再試行してください。';return;}
+      if(r.status===404){measureStatus.textContent='この小節の位置を特定できませんでした。';return;}
+      if(!r.ok)throw Error('request');
+      const pos=await r.json();
+      if(measureRequest!==ctl||!f.isConnected)return;
+      if(pos.measure!==n||pos.width!==width||!Number.isFinite(pos.y)||pos.y<0||pos.y>40000||
+         !Number.isFinite(pos.x)||pos.x<0||pos.x>width)throw Error('response');
+      if(Math.round(f.getBoundingClientRect().width)!==width){measureStatus.textContent='表示幅が変わりました。もう一度お試しください。';return;}
+      jumpPlacement?.marker.remove();
+      const wrap=f.parentElement, marker=document.createElement('div');
+      marker.className='measure-marker';
+      marker.style.left=pos.x+'px'; marker.style.top=pos.y+'px';
+      marker.title=n+'小節目の開始位置';
+      wrap.appendChild(marker);
+      jumpPlacement={wrap,marker,y:pos.y,width};
+      scoreBody.classList.add('measure-jumped');
+      measureStatus.textContent=n+'小節目の段に移動しました。再生は音符をタップして ▶︎。';
+      const next=f.cloneNode(false);
+      next.addEventListener('load',alignMeasure,{once:true});
+      f.replaceWith(next);
+      alignMeasure();
+      requestAnimationFrame(alignMeasure);
+    }catch{
+      if(measureRequest===ctl)measureStatus.textContent='小節検索につながりませんでした。通常の譜面表示は引き続き使えます。';
+    }finally{
+      clearTimeout(timer);
+      if(measureRequest===ctl){measureRequest=null;measureGo.disabled=false;}
+    }
+  });
+
   function scoreLayoutKey(song) {
     return song.section === "ensemble" ? "ensemble" : "part";
   }
@@ -1520,6 +1635,7 @@
 
   function changeScoreLayout(layout) {
     if (!currentSong || layout === currentScoreLayout) return;
+    resetMeasure(false);
     const kind = scoreLayoutKey(currentSong);
     scoreLayoutChoices.set(kind, layout);
     try { localStorage.setItem(`flat-view:layout:${kind}`, layout); } catch {}
@@ -1535,6 +1651,7 @@
       frame.replaceWith(replacement);
     }
     scoreBody.scrollTop = 0;
+    updateMeasureButton();
   }
 
   for (const button of scoreLayoutButtons) {
@@ -1663,6 +1780,7 @@
   menuBackBtn.addEventListener("click", goUp);
 
   function openScore(song) {
+    resetMeasure(false);
     currentSong = song;
     showScoreLayoutSelection(preferredScoreLayout(song));
     printBtn.style.display = song.iframeOnly ? "none" : "";
@@ -1727,11 +1845,13 @@
     chordScreen.style.display = "none";
     menuScreen.style.display = "none";
     scoreScreen.style.display = "flex";
+    updateMeasureButton();
     scoreBody.scrollTop = 0;
   }
 
   // ★ 楽譜画面を閉じる時の処理（全画面解除を追加！）
   function closeScore() {
+    resetMeasure(false);
     // もし全画面表示中なら解除する
     if (document.fullscreenElement || document.webkitFullscreenElement) {
       if (document.exitFullscreen) {
