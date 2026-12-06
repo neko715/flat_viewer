@@ -14,11 +14,15 @@ export async function onRequest({request,env}){
   try{
     const endpoint=new URL(env.MEASURE_UPSTREAM);
     if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.pathname!==PATH||endpoint.search||endpoint.hash)return output('upstream',503);
-    const resp=await fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'application/json','X-Flat-Measure-Token':env.MEASURE_AUTH_TOKEN},redirect:'error',body:await request.text(),signal:controller.signal});
+    const resp=await fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'application/json','X-Flat-Measure-Token':env.MEASURE_AUTH_TOKEN},redirect:'manual',body:await request.text(),signal:controller.signal});
     if(![200,400,404,429,503].includes(resp.status))return output('upstream',503);
     const headers=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
     const retry=resp.headers.get('Retry-After');if(retry)headers.set('Retry-After',retry);
     return new Response(resp.body,{status:resp.status,headers});
-  }catch{return output('upstream_fetch',503);}
+  }catch(e){
+    const msg=String(e?.message||'');
+    const reason=/redirect/i.test(msg)?'fetch_redirect':/dns|resolve/i.test(msg)?'fetch_dns':/tls|certificate/i.test(msg)?'fetch_tls':/abort/i.test(msg)?'fetch_timeout':'upstream_fetch';
+    return output(reason,503);
+  }
   finally{clearTimeout(timeout);}
 }
