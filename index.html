@@ -487,6 +487,48 @@
     margin-left: auto;
   }
 
+  .score-layout-switch {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    padding: 2px;
+    gap: 2px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-soft);
+  }
+
+  .score-layout-switch button {
+    min-width: 33px;
+    min-height: 28px;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .score-layout-switch button[aria-pressed="true"] {
+    color: var(--accent-hover, #1749a8);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .score-layout-switch button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  @media (max-width: 600px), (pointer: coarse) {
+    .score-layout-switch button { min-width: 37px; min-height: 38px; }
+    .topbar-actions { gap: 5px; }
+    #score-screen .score-topbar { gap: 8px; padding-inline: 10px; }
+  }
+
   /* 楽譜とコード表を横並びにするリサイズ可能な領域 */
   .score-workspace {
     flex: 1 1 auto;
@@ -928,6 +970,11 @@
       </button>
       <div class="score-title" id="score-title"></div>
       <div class="topbar-actions">
+        <div class="score-layout-switch" role="group" aria-label="譜面のスクロール方向"
+          title="表示を切り替えると再生位置がリセットされます">
+          <button type="button" data-score-layout="page" aria-label="縦スクロール" aria-pressed="false">縦</button>
+          <button type="button" data-score-layout="track" aria-label="横スクロール" aria-pressed="false">横</button>
+        </div>
         <button class="fullscreen-btn" id="print-btn" title="印刷">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="6 9 6 2 18 2 18 9"></polyline>
@@ -1295,6 +1342,7 @@
   const scoreScreen = document.getElementById("score-screen");
   const scoreTitle = document.getElementById("score-title");
   const scoreBody = document.getElementById("score-body");
+  const scoreLayoutButtons = [...scoreScreen.querySelectorAll("[data-score-layout]")];
   const backBtn = document.getElementById("back-btn");
   const fullscreenBtn = document.getElementById("fullscreen-btn");
   const printBtn = document.getElementById("print-btn");
@@ -1434,6 +1482,64 @@
 
   // 現在表示中の曲（印刷対象のPDFを特定するために使用）
   let currentSong = null;
+  let currentScoreLayout = null;
+  const scoreLayoutChoices = new Map();
+
+  function scoreLayoutKey(song) {
+    return song.section === "ensemble" ? "ensemble" : "part";
+  }
+
+  function preferredScoreLayout(song) {
+    const kind = scoreLayoutKey(song);
+    let saved = scoreLayoutChoices.get(kind);
+    if (!saved) {
+      try { saved = localStorage.getItem(`flat-view:layout:${kind}`); } catch {}
+    }
+    if (saved === "page" || saved === "track") return saved;
+    return kind === "ensemble" ? "track" : "page";
+  }
+
+  function showScoreLayoutSelection(layout) {
+    currentScoreLayout = layout;
+    for (const button of scoreLayoutButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.scoreLayout === layout));
+    }
+  }
+
+  function scoreUrlForLayout(src, layout) {
+    try {
+      const url = new URL(src);
+      if (url.origin !== "https://flat.io" || !url.pathname.startsWith("/embed/")) return src;
+      if (url.searchParams.get("layout") === layout) return src;
+      url.searchParams.set("layout", layout);
+      return url.href;
+    } catch {
+      return src;
+    }
+  }
+
+  function changeScoreLayout(layout) {
+    if (!currentSong || layout === currentScoreLayout) return;
+    const kind = scoreLayoutKey(currentSong);
+    scoreLayoutChoices.set(kind, layout);
+    try { localStorage.setItem(`flat-view:layout:${kind}`, layout); } catch {}
+    showScoreLayoutSelection(layout);
+    // Replace the iframe rather than navigating a live subframe: do not add
+    // an entry to the outer browser's Back history or disturb the chord panel.
+    for (const frame of scoreBody.querySelectorAll(".iframe-wrap > iframe")) {
+      const src = frame.getAttribute("src");
+      const nextSrc = scoreUrlForLayout(src, layout);
+      if (nextSrc === src) continue;
+      const replacement = frame.cloneNode(false);
+      replacement.src = nextSrc;
+      frame.replaceWith(replacement);
+    }
+    scoreBody.scrollTop = 0;
+  }
+
+  for (const button of scoreLayoutButtons) {
+    button.addEventListener("click", () => changeScoreLayout(button.dataset.scoreLayout));
+  }
 
   function renderCategories() {
     setSectionTheme(null);
@@ -1531,7 +1637,7 @@
 
     if (group.fullScore) {
       addMenuCard("全パート", () => goToView([group.category, group.id, "ensemble"]), {
-        section: "ensemble", subtitle: "横スクロールで見る"
+        section: "ensemble", subtitle: "合奏譜を見る"
       });
     }
 
@@ -1558,6 +1664,7 @@
 
   function openScore(song) {
     currentSong = song;
+    showScoreLayoutSelection(preferredScoreLayout(song));
     printBtn.style.display = song.iframeOnly ? "none" : "";
     const section = song.section || "prime";
     setSectionTheme(section);
@@ -1589,7 +1696,7 @@
 
       if (part.src) {
         const iframe = document.createElement("iframe");
-        iframe.src = part.src;
+        iframe.src = scoreUrlForLayout(part.src, currentScoreLayout);
         iframe.title = `${song.title}（${partLabel}）`;
         iframe.setAttribute("allow", "autoplay; midi");
         iframe.setAttribute("frameborder", "0");
@@ -1598,7 +1705,11 @@
       } else {
         const temp = document.createElement("div");
         temp.innerHTML = part.embed;
-        wrap.appendChild(temp.firstElementChild);
+        const iframe = temp.firstElementChild;
+        const src = iframe.getAttribute("src");
+        const layoutSrc = scoreUrlForLayout(src, currentScoreLayout);
+        if (layoutSrc !== src) iframe.src = layoutSrc;
+        wrap.appendChild(iframe);
       }
 
       const mask = document.createElement("div");
