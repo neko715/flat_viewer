@@ -1301,17 +1301,27 @@
   const scoreWorkspace = document.getElementById("score-workspace");
   const chordPanel = document.getElementById("chord-panel");
   const chordDivider = document.getElementById("chord-divider");
-  const chordFrame = document.getElementById("chord-frame");
+  let chordFrame = document.getElementById("chord-frame");
   const chordToggle = document.getElementById("chord-toggle");
   const chordToggleLabel = document.getElementById("chord-toggle-label");
 
   const CHORD_URL = "https://guitar-chord-dictionary.pages.dev/";
   const chordScreen = document.getElementById("chord-screen");
-  const chordFullFrame = document.getElementById("chord-full-frame");
+  let chordFullFrame = document.getElementById("chord-full-frame");
   const chordLoading = document.getElementById("chord-loading");
   const chordFullContent = document.getElementById("chord-full-content");
   const chordFullBack = document.getElementById("chord-full-back");
   let chordLoadingTimer = null;
+
+  // Start with a new frame instead of reusing a hidden or failed iframe document.
+  // Set the source before insertion so opening it does not add its own history step.
+  function replaceChordFrame(frame, open) {
+    const replacement = frame.cloneNode(false);
+    if (open) replacement.src = CHORD_URL;
+    else replacement.removeAttribute("src");
+    frame.replaceWith(replacement);
+    return replacement;
+  }
 
   function openChordScreen() {
     clearTimeout(chordLoadingTimer);
@@ -1322,7 +1332,7 @@
     chordScreen.style.display = "flex";
     chordLoading.hidden = false;
     chordFullFrame.style.visibility = "hidden";
-    if (!chordFullFrame.hasAttribute("src")) chordFullFrame.src = CHORD_URL;
+    chordFullFrame = replaceChordFrame(chordFullFrame, true);
 
     // iframeの読み込みと並行して、使い方のヒントを約2秒間表示する。
     chordLoadingTimer = setTimeout(() => {
@@ -1337,6 +1347,7 @@
     clearTimeout(chordLoadingTimer);
     chordLoadingTimer = null;
     chordLoading.hidden = true;
+    chordFullFrame = replaceChordFrame(chordFullFrame, false);
     chordScreen.style.display = "none";
     categoryScreen.style.display = "flex";
     document.getElementById("chord-category-card")?.focus();
@@ -1375,8 +1386,8 @@
     chordToggleLabel.textContent = open ? "コード表を閉じる" : "コード表";
     chordToggle.setAttribute("aria-label", chordToggleLabel.textContent);
     chordToggle.querySelector(".chord-toggle-mobile-label").textContent = open ? "閉じる" : "コード表";
-    if (open && !chordFrame.hasAttribute("src")) {
-      chordFrame.src = CHORD_URL;
+    if (open || chordFrame.hasAttribute("src")) {
+      chordFrame = replaceChordFrame(chordFrame, open);
     }
   }
 
