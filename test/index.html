@@ -2340,7 +2340,13 @@ ${imagesHtml}
       if(Number.isInteger(cur?.measureIdx))showPosition(cur.measureIdx+1);
       c.ready=true;lock(false);say("SDK接続済み");
     }catch(err){
-      if(current(c)){say("SDKに接続できません。Flat標準の操作バーを使えます。"); console.warn("Flat SDK connection:",String(err?.message||"unknown").split("\n")[0].slice(0,140));}
+      if(current(c)){
+        const detail=String(err?.message||"unknown").split("\n")[0].slice(0,140);
+        say(/current plan|upgrade|subscription|billing/i.test(detail)
+          ? "現在のFlatプランでは、このサイトでSDK操作を使えません。Flat標準の操作バーは使えます。"
+          : "SDKに接続できません。Flat標準の操作バーを使えます。");
+        console.warn("Flat SDK connection:",detail);
+      }
     }
   }
   async function run(fn){
