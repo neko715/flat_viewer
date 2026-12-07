@@ -939,6 +939,19 @@
   .test3-entry {width:min(100% - 24px,540px);margin:14px auto 20px;padding:12px;border:1px solid #dbe6f9;border-radius:12px;background:#f2f6ff;color:#254477}
   .test3-entry p {margin:3px 0 8px;font-size:13px;line-height:1.55}
   .test3-entry button {background:#2059bf;color:#fff;min-height:40px}
+  #test3-player-switch[hidden] {display:none!important}
+  #test3-player-switch {white-space:nowrap;flex-shrink:0;padding-inline:8px;font-size:12px}
+  #score-screen.public-stream .score-body {overflow:hidden}
+  #score-screen.public-stream .chord-overlay {position:static;height:auto;padding:0;background:none}
+  #score-screen.public-stream .chord-toggle {padding:6px 8px}
+  #score-screen.public-stream .score-notice {margin:4px 8px 0;padding:5px 8px;font-size:12px}
+  #score-screen.public-stream .score-title {min-width:0}
+  @media(max-width:600px) {
+    #score-screen.public-stream .score-topbar {gap:5px;padding-inline:7px}
+    #score-screen.public-stream .topbar-actions {gap:4px}
+    #score-screen.public-stream #print-btn {display:none}
+    #score-screen.public-stream .chord-toggle {padding-inline:7px}
+  }
   #test3-local {height:100dvh;width:100%;display:flex;flex-direction:column;background:#f1f5fc}
   #test3-local[hidden] {display:none!important}
   .test3-local-main {flex:1;min-height:0;display:flex;flex-direction:column}
@@ -988,8 +1001,8 @@
     <div class="category-grid" id="category-grid"></div>
     <aside class="test3-entry">
       <strong>test3 · Flat純正音声の試聴</strong>
-      <p>ファイル不要で、小節ジャンプ・ループ・パート別音量を試せます。下の通常の曲一覧は従来どおりFlatで開きます。</p>
-      <button type="button" class="back-btn" id="test3-open">曲を選んで試聴</button>
+      <p>いつもの曲・パート一覧から試聴できます。</p>
+      <button type="button" class="back-btn" id="test3-open">別の試聴ファイルを開く</button>
     </aside>
   </div>
 
@@ -1066,6 +1079,7 @@
         </div>
 
         <button type="button" class="back-btn measure-open" id="measure-open" aria-expanded="false" aria-controls="measure-panel" hidden>小節</button>
+        <button class="back-btn test3-player-switch" id="test3-player-switch" type="button" hidden>Flat表示</button>
         <button class="fullscreen-btn" id="print-btn" title="印刷">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="6 9 6 2 18 2 18 9"></polyline>
@@ -1923,10 +1937,39 @@
 
   menuBackBtn.addEventListener("click", goUp);
 
-  function openScore(song) {
+  let publicScoreRequest = 0;
+  const streamSwitch = document.getElementById("test3-player-switch");
+  const streamActions = scoreScreen.querySelector(".topbar-actions");
+  const streamChord = scoreScreen.querySelector(".chord-overlay");
+  const streamChordHome = streamChord.parentElement;
+  const streamSongAliases = {aladdin_top:"aladdin",sherry_top:"sherry",anniversary_march:"anniversary"};
+  function styleStream(enabled) {
+    scoreScreen.classList.toggle("public-stream",enabled);
+    if (enabled) streamActions.insertBefore(streamChord,streamActions.lastElementChild);
+    else if (streamChord.parentElement !== streamChordHome) streamChordHome.appendChild(streamChord);
+  }
+  function getScoreStream(song, entry) {
+    if (!entry || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(entry.song) || !/^[0-9a-f]{8}$/.test(entry.rev)) return null;
+    const u = new URL(test3Host+"/s/"+entry.song+"/"+entry.rev+"/");
+    u.searchParams.set("simple","1");
+    if (song.section === "ensemble") return u.href;
+    const scorePart = song.parts?.length === 1 ? song.parts[0] : null;
+    const src = scorePart?.src || scorePart?.embed?.match(/\bsrc="([^"]+)"/)?.[1];
+    if (!src) return null;
+    let selector;
+    try { selector = new URL(src).searchParams.get("parts"); } catch { return null; }
+    const partId = selector && Object.hasOwn(entry.selectors || {},selector) ? entry.selectors[selector] : null;
+    if (!/^p[1-9][0-9]?$/.test(partId || "")) return null;
+    u.searchParams.set("part",partId);
+    return u.href;
+  }
+  function openScore(song, forceFlat=false) {
+    const request = ++publicScoreRequest;
+    styleStream(false);
+    streamSwitch.hidden = true;
     resetMeasure(false);
     currentSong = song;
-    scoreLayoutSwitch.hidden = song.section === "ensemble";
+    scoreLayoutSwitch.hidden = true;
     showScoreLayoutSelection(preferredScoreLayout(song));
     printBtn.style.display = song.iframeOnly ? "none" : "";
     const section = song.section || "prime";
@@ -1946,7 +1989,10 @@
       setTimeout(() => notice.remove(), 5000);
     }
 
-    song.parts.forEach(part => {
+    function renderLegacy() {
+      scoreLayoutSwitch.hidden = song.section === "ensemble";
+      styleStream(false);
+      song.parts.forEach(part => {
       if (part.label) {
         const label = document.createElement("div");
         label.className = "part-label";
@@ -1983,9 +2029,43 @@
         mask.classList.remove("full-cover");
       }, 1600);
 
+        scoreBody.appendChild(wrap);
+      });
+      maybeShowLayoutTip();
+      updateMeasureButton();
+    }
+    const loading = document.createElement("div");
+    loading.className = "empty-note";
+    loading.textContent = "譜面を読み込み中…";
+    scoreBody.appendChild(loading);
+    const key = streamSongAliases[activeView[1]] || activeView[1];
+    const launch = (entries) => {
+      if (request !== publicScoreRequest || currentSong !== song) return;
+      loading.remove();
+      const url = getScoreStream(song,entries?.find(item=>item.song === key));
+      if (url) {
+        streamSwitch.hidden = false;
+        streamSwitch.textContent = forceFlat ? "試聴版" : "Flat表示";
+        streamSwitch.onclick = () => openScore(song,!forceFlat);
+      }
+      if (!url || forceFlat) {
+        renderLegacy();
+        return;
+      }
+      styleStream(true);
+      const wrap = document.createElement("div");
+      wrap.className = "iframe-wrap public-score-wrap";
+      const frame = document.createElement("iframe");
+      frame.src = url;
+      frame.title = scoreTitle.textContent;
+      frame.allow = "autoplay";
+      frame.setAttribute("sandbox","allow-scripts allow-same-origin");
+      frame.referrerPolicy = "no-referrer";
+      wrap.appendChild(frame);
       scoreBody.appendChild(wrap);
-    });
-
+      updateMeasureButton();
+    };
+    fillStreamCatalog()?.then(launch);
     categoryScreen.style.display = "none";
     chordScreen.style.display = "none";
     menuScreen.style.display = "none";
@@ -1997,6 +2077,8 @@
 
   // ★ 楽譜画面を閉じる時の処理（全画面解除を追加！）
   function closeScore() {
+    ++publicScoreRequest;
+    styleStream(false);
     hideLayoutTip();
     resetMeasure(false);
     // もし全画面表示中なら解除する
@@ -2035,7 +2117,7 @@
   const streamError = document.getElementById("test3-stream-error");
   let test3Catalog = null;
   function fillStreamCatalog() {
-    if (test3Catalog) return;
+    if (test3Catalog) return test3Catalog;
     test3Catalog = (async () => {
       try {
         const res = await fetch(test3Host + "/catalog.json", {credentials:"omit",cache:"no-cache",signal:AbortSignal.timeout(8000)});
@@ -2050,12 +2132,15 @@
         streamChooser.replaceChildren(new Option("曲を選んでください",""),...options);
         streamChooser.disabled = false;
         streamError.textContent = "";
+        return rows;
       } catch {
         test3Catalog = null;
         streamChooser.replaceChildren(new Option("取得できませんでした",""));
         streamError.textContent = "読み込めませんでした。戻って開き直すか、通常の曲一覧をお試しください。";
+        return null;
       }
     })();
+    return test3Catalog;
   }
   streamChooser.addEventListener("change", () => {
     ++test3Request;
