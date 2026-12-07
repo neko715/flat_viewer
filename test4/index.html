@@ -1794,8 +1794,9 @@
   let streamLayoutFrame = null;
   let practiceFrame = null;
   const practicePositionsKey = "flat-view:test4:positions-v1";
-  function practicePosRead(){
-    try {const v=JSON.parse(localStorage.getItem(practicePositionsKey)||"{}");return v&&typeof v==="object"&&!Array.isArray(v)?v:{};} catch {return {};}
+  const practiceLoopKey = "flat-view:test4:loop-drafts-v1";
+  function practicePosRead(storageKey=practicePositionsKey){
+    try {const v=JSON.parse(localStorage.getItem(storageKey)||"{}");return v&&typeof v==="object"&&!Array.isArray(v)?v:{};} catch {return {};}
   }
   function practicePosValid(v){return Number.isInteger(v?.m)&&v.m>=1&&v.m<=2000&&Number.isInteger(v?.turn)&&v.turn>=1&&v.turn<=50;}
   function rememberPracticePos(frame,data){
@@ -1805,6 +1806,15 @@
     s[practiceFrame.key]={m:data.m,turn:data.turn,updated:Date.now()};
     const clipped=Object.fromEntries(Object.entries(s).filter(([,v])=>practicePosValid(v)).sort((a,b)=>b[1].updated-a[1].updated).slice(0,96));
     try {localStorage.setItem(practicePositionsKey,JSON.stringify(clipped));} catch {}
+  }
+  function rememberPracticeLoop(frame,data){
+    if(practiceFrame?.frame!==frame)return;
+    const decode=v=>practicePosValid(v)?{m:v.m,turn:v.turn}:null;
+    const a=decode(data.a),b=decode(data.b),map=practicePosRead(practiceLoopKey);
+    if(!a&&!b)delete map[practiceFrame.key];
+    else map[practiceFrame.key]={a,b,updated:Date.now()};
+    const clipped=Object.fromEntries(Object.entries(map).filter(([,v])=>v&&(practicePosValid(v.a)||practicePosValid(v.b))).sort((x,y)=>y[1].updated-x[1].updated).slice(0,96));
+    try {localStorage.setItem(practiceLoopKey,JSON.stringify(clipped));} catch {}
   }
   const streamMixTipKey = "flat-view:test4:tip:mix-v1";
   let streamMixTipShown = false;
@@ -2173,6 +2183,9 @@
         if(practiceFrame?.frame!==frame)return;
         const saved=practicePosRead()[practiceFrame.key];
         if(practicePosValid(saved))frame.contentWindow?.postMessage({type:"flat-view-test4-pickup",m:saved.m,turn:saved.turn},test4Host);
+        const loop=practicePosRead(practiceLoopKey)[practiceFrame.key];
+        if(loop&&(practicePosValid(loop.a)||practicePosValid(loop.b)))
+          frame.contentWindow?.postMessage({type:"flat-view-test4-loop-restore",a:loop.a,b:loop.b},test4Host);
       });
       frame.allow = "autoplay";
       frame.setAttribute("sandbox","allow-scripts allow-same-origin");
@@ -2196,6 +2209,9 @@
     if(event.origin!==test4Host)return;
     if(practiceFrame?.frame.contentWindow===event.source&&event.data?.type==="flat-view-test4-mark-position"){
       rememberPracticePos(practiceFrame.frame,event.data);return;
+    }
+    if(practiceFrame?.frame.contentWindow===event.source&&event.data?.type==="flat-view-test4-loop-save"){
+      rememberPracticeLoop(practiceFrame.frame,event.data);return;
     }
     if (!streamLayoutFrame || event.source !== streamLayoutFrame.contentWindow) return;
     if (event.data?.type === "flat-view-layout-status" && event.data.layout === "track") showScoreLayoutSelection("track");
