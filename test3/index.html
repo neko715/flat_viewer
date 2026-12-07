@@ -952,6 +952,17 @@
     #score-screen.public-stream #print-btn {display:none}
     #score-screen.public-stream .chord-toggle {padding-inline:7px}
   }
+
+  @media(max-width:480px) {
+    #score-screen.public-stream:has(.score-layout-switch:not([hidden])) .score-topbar {
+      display:grid;grid-template-columns:auto minmax(0,1fr);
+      align-items:center;gap:4px 8px;padding-block:5px;
+    }
+    #score-screen.public-stream:has(.score-layout-switch:not([hidden])) #back-btn {white-space:nowrap}
+    #score-screen.public-stream:has(.score-layout-switch:not([hidden])) .topbar-actions {
+      grid-column:1/-1;justify-content:flex-end;min-width:0;
+    }
+  }
   #test3-local {height:100dvh;width:100%;display:flex;flex-direction:column;background:#f1f5fc}
   #test3-local[hidden] {display:none!important}
   .test3-local-main {flex:1;min-height:0;display:flex;flex-direction:column}
@@ -1763,6 +1774,7 @@
   }
 
   const partLayoutKey = "flat-view:test3:layout:part";
+  let streamLayoutFrame = null;
 
   function preferredScoreLayout(song) {
     if (song.section === "ensemble") return "track";
@@ -1798,6 +1810,10 @@
     scoreLayoutChoices.set("part", layout);
     try { localStorage.setItem(partLayoutKey, layout); } catch {}
     showScoreLayoutSelection(layout);
+    if (streamLayoutFrame) {
+      streamLayoutFrame.contentWindow?.postMessage({type:"flat-view-set-layout",layout},test3Host);
+      return;
+    }
     // Replace the iframe rather than navigating a live subframe: do not add
     // an entry to the outer browser's Back history or disturb the chord panel.
     for (const frame of scoreBody.querySelectorAll(".iframe-wrap > iframe")) {
@@ -1966,6 +1982,7 @@
   function openScore(song, forceFlat=false) {
     const request = ++publicScoreRequest;
     styleStream(false);
+    streamLayoutFrame = null;
     streamSwitch.hidden = true;
     resetMeasure(false);
     currentSong = song;
@@ -1991,6 +2008,7 @@
 
     function renderLegacy() {
       scoreLayoutSwitch.hidden = song.section === "ensemble";
+      scoreLayoutSwitch.title = "表示を切り替えると再生位置がリセットされます";
       styleStream(false);
       song.parts.forEach(part => {
       if (part.label) {
@@ -2042,7 +2060,8 @@
     const launch = (entries) => {
       if (request !== publicScoreRequest || currentSong !== song) return;
       loading.remove();
-      const url = getScoreStream(song,entries?.find(item=>item.song === key));
+      const entry = entries?.find(item=>item.song === key);
+      const url = getScoreStream(song,entry);
       if (url) {
         streamSwitch.hidden = false;
         streamSwitch.textContent = forceFlat ? "試聴版" : "Flat表示";
@@ -2056,13 +2075,29 @@
       const wrap = document.createElement("div");
       wrap.className = "iframe-wrap public-score-wrap";
       const frame = document.createElement("iframe");
-      frame.src = url;
+      const individualPages = song.section !== "ensemble" && entry?.vertical === true;
+      if (individualPages) {
+        const u = new URL(url);
+        try {
+          const saved = scoreLayoutChoices.get("part") || localStorage.getItem(partLayoutKey);
+          if (saved !== "page" && saved !== "track") showScoreLayoutSelection("track");
+        } catch {}
+        u.searchParams.set("layout",currentScoreLayout);
+        frame.src = u.href;
+        streamLayoutFrame = frame;
+        scoreLayoutSwitch.hidden = false;
+        scoreLayoutSwitch.title = "縦ページ・横スクロールを切り替える";
+        frame.addEventListener("load", () => {
+          if (streamLayoutFrame === frame) frame.contentWindow?.postMessage({type:"flat-view-set-layout",layout:currentScoreLayout},test3Host);
+        });
+      } else frame.src = url;
       frame.title = scoreTitle.textContent;
       frame.allow = "autoplay";
       frame.setAttribute("sandbox","allow-scripts allow-same-origin");
       frame.referrerPolicy = "no-referrer";
       wrap.appendChild(frame);
       scoreBody.appendChild(wrap);
+      if (individualPages) maybeShowLayoutTip();
       updateMeasureButton();
     };
     fillStreamCatalog()?.then(launch);
@@ -2074,6 +2109,11 @@
     updateMeasureButton();
     scoreBody.scrollTop = 0;
   }
+
+  window.addEventListener("message", event => {
+    if (!streamLayoutFrame || event.origin !== test3Host || event.source !== streamLayoutFrame.contentWindow) return;
+    if (event.data?.type === "flat-view-layout-status" && event.data.layout === "track") showScoreLayoutSelection("track");
+  });
 
   // ★ 楽譜画面を閉じる時の処理（全画面解除を追加！）
   function closeScore() {
@@ -2270,6 +2310,7 @@
     saveViewScroll();
     if (currentSong) closeScore(); // Detach the old embed and stop playback.
     if (activeView[0] === "chords") closeChordScreen();
+    streamLayoutFrame = null;
     if (activeView[0] === "test3-local") leaveTest3Local();
     activeView = route;
 
