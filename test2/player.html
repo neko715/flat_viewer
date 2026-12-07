@@ -1,0 +1,50 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>flat-view 全曲テスト | プレーヤー</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f3f9;color:#182947;font:16px/1.6 system-ui,sans-serif}header{background:#152f56;color:#fff;padding:15px 16px}.shell{max-width:1120px;margin:auto;padding:0 12px}h1{margin:3px 0;font-size:1.42rem}header p{margin:0;color:#dbe6fb;font-size:.9rem}.kicker{font-size:.78rem;font-weight:800;letter-spacing:.08em;color:#bfdaff}.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:9px 0}.tools select,.tools button{font:inherit;padding:5px 8px;border:1px solid #bac4d2;border-radius:8px;background:#fff;color:#173d73;min-height:42px}.tools button{background:#285aa4;color:white;font-weight:750}.paper{background:white;border:1px solid #cbd7e9;border-radius:10px;overflow:auto;height:65dvh;min-height:290px;position:relative}.paper svg{display:block;margin:0 auto}.caption{font-size:.85rem;color:#425577;margin:8px 0 12px}.paper g[data-bar]{scroll-margin-top:28px}output{font-size:.85rem}
+.player{display:flex;align-items:center;justify-content:space-between;gap:7px;background:#fff;border:1px solid #d9dce4;border-radius:12px;padding:5px 8px;margin:7px 0}.transport{display:flex;align-items:center;gap:1px;border:1px solid #dadde6;flex:none;border-radius:999px;padding:1px 4px}.transport button{appearance:none;height:42px;width:43px;display:grid;place-items:center;border:0;background:#fff;color:#5a667f;cursor:pointer;border-radius:50%}.transport button:hover{background:#edf3ff}.transport button[data-playing=true]{color:#1b5ab6}.transport button:disabled{opacity:.45}.transport svg{width:21px;height:21px}.sound-details{background:#fff;border:1px solid #d9dce4;border-radius:9px;padding:5px 9px;margin:7px 0;font-size:.86rem}.sound-details label{display:block;margin:8px 0}.sound-details input{max-width:100%}.small-link{font-size:.79rem}button:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid #295fb2;outline-offset:2px}
+.native-score{position:relative;min-height:80px}.native-cue{position:absolute;border:2px solid #6594db;background:#4f94ff22;pointer-events:none;z-index:2}.paper{touch-action:pan-x pan-y;overflow:auto}.song-notice{color:#516381;font-size:.9rem;margin:0 0 6px}.native-score .at-surface{overflow:visible}
+body{background:#fff} .shell{max-width:none;padding:0} main.shell{height:100dvh;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+header,.shell>p:first-child,.tools:has(#score-file),label[for=layout],#layout,label[for=width],#width,#tap-demo,.sound-details>label:not(:last-child),#reset-font{display:none!important}
+.player{margin:0;padding:3px 8px;border:0;border-bottom:1px solid #e5e7eb;border-radius:0;min-height:43px}
+.tools{margin:0;padding:3px 8px 4px;border-bottom:1px solid #e5e7eb;font-size:13px}
+.tools select,.tools button{min-height:32px;font-size:13px}
+.paper{height:auto;flex:1;min-height:0;border:none;border-radius:0;background:#fff}
+.native-score{min-width:100%}
+.song-notice{font-size:11px;margin:0;padding:2px 8px;color:#6b7280}
+.sound-details{margin:0;padding:1px 8px;border:0;border-top:1px solid #e5e7eb;border-radius:0;font-size:12px}
+.sound-details>summary{cursor:pointer;padding:3px 0}
+.caption.credits{display:none;margin:0;padding:3px 8px;font-size:10px}
+.sound-details[open]+.credits{display:block}
+</style></head><body>
+<header><div class="shell"><div class="kicker">FLAT-VIEW · 全曲テスト</div><h1 id="score-title">ドンパン節 | Alto Guitar TP1</h1><p id="score-meta">自作譜面 + SoundFont</p></div></header>
+<main class="shell">
+<p class="caption"><a href="./">曲一覧へ戻る</a></p>
+<div class="player">
+ <div class="transport" role="group" aria-label="再生コントロール">
+  <button id="stop" type="button" aria-label="先頭へ戻る" title="先頭へ戻る" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 4v16M18 5l-9 7 9 7Z" stroke="currentColor" fill="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="play" type="button" aria-label="再生" title="再生" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M7 4.8c0-.8.9-1.3 1.6-.9l12 7.2a1 1 0 0 1 0 1.8l-12 7.2c-.7.4-1.6-.1-1.6-.9Z" fill="currentColor"/></svg></button>
+ </div>
+ <output id="audio-status" aria-live="polite">譜面を読み込み中…</output>
+</div>
+<div class="tools">
+ <label for="score-file">曲</label><select id="score-file"><option value="donpan">ドンパン節</option><option value="ponyo">崖の上のポニョ</option><option value="isoginchaku">イソギンチャクの舞踏会</option></select>
+ <label for="part">表示するパート</label><select id="part" disabled></select>
+ <label id="ensemble-label" hidden><input id="ensemble" type="checkbox"> 全パートで再生</label>
+</div>
+<div class="tools">
+ <label for="layout">表示</label><select id="layout"><option value="page">縦・折り返し</option><option value="horizontal">横・一列</option></select>
+ <label for="width">表示幅</label><select id="width"><option value="auto">端末に合わせる</option><option value="390">390px</option><option value="900">900px</option></select>
+ <label for="bar">小節</label><select id="bar"></select><button id="go" type="button">移動</button><button id="tap-demo" type="button" hidden>Aの打音を試聴</button>
+</div>
+<p class="song-notice" id="song-notice" hidden></p>
+<div class="paper" id="paper" aria-label="譜面" tabindex="0"></div>
+<details class="sound-details"><summary>スクロール設定・音源クレジット</summary>
+<label>内蔵音源 <select id="built-in"><option value="tuned" selected>アルト余韻調整版（ドンパン節）</option><option value="meta">Meta Nylon Guitar（ドンパン節・イソギンチャク）</option><option value="nylon">FreePats 録音ナイロン弦（約19MB）</option><option value="gm">旧音源・SONiVOX（軽量）</option></select></label>
+<label>手元のMusicXMLで試す（単一段／パート） <input id="local-score" type="file" accept=".xml,.musicxml"></label>
+<label>自分のSoundFont（SF2 / SF3）<input id="soundfont" type="file" accept=".sf2,.sf3"></label>
+<button id="reset-font" type="button">選んだ内蔵音源に戻す</button>
+<label><input id="follow" type="checkbox" checked> 再生に合わせて譜面をスクロール</label>
+</details>
+<p class="caption credits">リンク限定の試験版。合奏用MusicXMLを元に描画・再生しています。<a href="./vendor/meta-nylon/README.txt">Meta Nylon Guitar（CC0）</a> を使用。ドンパン節のアルトは <a href="https://freepats.zenvoid.org/Guitar/acoustic-guitar.html">FreePats Nylon-String Acoustic Guitar（CC0）</a> も使用しています。ドンパン節の打音は <a href="https://freesound.org/people/CGEffex/sounds/123034/">Guitar_taps.wav / CGEffex</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>、切り出し・モノラル化・EQ・減衰と音量調整）。タンバリンは合成音です。特殊奏法の完全互換は未確認です。</p></main>
+<script src="./svg/engraver.js?v=body-tap-3"></script><script src="./svg/pitches.js?v=all-taps-1"></script><script src="./svg/meta-sampler.js?v=all-taps-1"></script><script src="./catalog.js"></script><script src="./svg/catalog-score.js"></script><script src="./boot.js"></script></body></html>
