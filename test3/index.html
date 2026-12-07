@@ -1775,6 +1775,15 @@
 
   const partLayoutKey = "flat-view:test3:layout:part";
   let streamLayoutFrame = null;
+  const streamMixTipKey = "flat-view:test3:tip:mix-v1";
+  let streamMixTipShown = false;
+  function maybeShowStreamMixTip(frame) {
+    if (streamMixTipShown || streamLayoutFrame !== frame) return;
+    try { if (localStorage.getItem(streamMixTipKey)) { streamMixTipShown = true; return; } } catch {}
+    streamMixTipShown = true;
+    frame.contentWindow?.postMessage({type:"flat-view-show-mix-tip"},test3Host);
+    try { localStorage.setItem(streamMixTipKey,"1"); } catch {}
+  }
 
   function preferredScoreLayout(song) {
     if (song.section === "ensemble") return "track";
@@ -2089,6 +2098,7 @@
         scoreLayoutSwitch.title = "縦ページ・横スクロールを切り替える";
         frame.addEventListener("load", () => {
           if (streamLayoutFrame === frame) frame.contentWindow?.postMessage({type:"flat-view-set-layout",layout:currentScoreLayout},test3Host);
+          maybeShowStreamMixTip(frame);
         });
       } else frame.src = url;
       frame.title = scoreTitle.textContent;
