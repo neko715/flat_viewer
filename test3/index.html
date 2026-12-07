@@ -945,7 +945,9 @@
   .test3-local-empty,.test3-status {padding:10px 14px;margin:0;font-size:13px;color:#2a476f}
   .test3-status:empty {display:none}
   .test3-player-frame {flex:1;min-height:0;width:100%;border:0}
-  #test3-song {font:inherit;min-height:36px;margin-left:5px;border:1px solid #bacbe4;border-radius:7px;background:white;color:#1d3e6c}
+  .test3-public-select {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+  .test3-public-select label {font-weight:700}
+  #test3-stream-song,#test3-song {font:inherit;min-height:36px;margin-left:5px;border:1px solid #bacbe4;border-radius:7px;background:white;color:#1d3e6c}
   #test3-collection[hidden] {display:none!important}
 
   .test3-picker {position:relative;min-height:37px;white-space:nowrap;cursor:pointer}
@@ -986,20 +988,24 @@
     <div class="category-grid" id="category-grid"></div>
     <aside class="test3-entry">
       <strong>test3 · Flat純正音声の試聴</strong>
-      <p>曲一覧は現行のFlat表示。書き出し済み試聴ファイルがあれば、端末内だけで小節ジャンプやループを試せます。</p>
-      <button type="button" class="back-btn" id="test3-open">試聴ファイルを開く</button>
+      <p>ファイル不要で、小節ジャンプ・ループ・パート別音量を試せます。下の通常の曲一覧は従来どおりFlatで開きます。</p>
+      <button type="button" class="back-btn" id="test3-open">曲を選んで試聴</button>
     </aside>
   </div>
 
   <section id="test3-local" hidden>
     <div class="score-topbar"><button type="button" class="back-btn" id="test3-back">‹ 戻る</button>
-      <div class="score-title">ローカル試聴</div>
+      <div class="score-title">試聴プレーヤー</div>
       <label class="back-btn test3-picker"><span>ファイルを選ぶ</span><input id="test3-input" type="file" accept=".flatview.html,.html,text/html"></label>
       <label class="back-btn test3-picker"><span>フォルダを選ぶ</span><input id="test3-folder" type="file" webkitdirectory multiple></label>
     </div>
     <div class="test3-local-main" id="test3-stage">
+      <div class="test3-status test3-public-select"><label for="test3-stream-song">公開試聴</label>
+        <select id="test3-stream-song" disabled><option value="">曲一覧を読み込み中…</option></select>
+        <span id="test3-stream-error" role="status"></span>
+      </div>
       <label id="test3-collection" class="test3-status" hidden>試聴する曲 <select id="test3-song"><option value="">曲を選んでください</option></select></label>
-      <div class="test3-local-empty" id="test3-empty">試聴用の <code>.flatview.html</code> を選んでください。ファイルはサーバーに送信されません。</div>
+      <div class="test3-local-empty" id="test3-empty">曲を選ぶとプレーヤーが開きます。手元の試聴ファイルから開くこともできます。</div>
       <p class="test3-status" id="test3-status" role="status" aria-live="polite"></p>
     </div>
   </section>
@@ -2024,6 +2030,49 @@
   const test3Song = document.getElementById("test3-song");
   const test3Titles = {donpan:"ドンパン節",tegami:"手紙",isoginchaku:"イソギンチャクの舞踏会",hungarian6:"ハンガリア舞曲 第6番",jounetsu:"情熱大陸",ponyo:"崖の上のポニョ",spanishdance1:"スペイン舞曲 No.1",spanishcoffee:"スパニッシュコーヒー",summer:"Summer",yagigaya:"八木が谷中学校 校歌",aladdin:"アラジンメドレー",sherry:"シェリーにくちづけ",zankoku:"残酷な天使のテーゼ",anniversary:"アニヴァーサリーマーチ"};
   let test3Files = [];
+  const test3Host = "https://flat-view-test3-audio.pages.dev";
+  const streamChooser = document.getElementById("test3-stream-song");
+  const streamError = document.getElementById("test3-stream-error");
+  let test3Catalog = null;
+  function fillStreamCatalog() {
+    if (test3Catalog) return;
+    test3Catalog = (async () => {
+      try {
+        const res = await fetch(test3Host + "/catalog.json", {credentials:"omit",cache:"no-cache",signal:AbortSignal.timeout(8000)});
+        if (!res.ok) throw Error("catalog");
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length || rows.length > 250) throw Error("invalid catalog");
+        const options = rows.map(r => {
+          if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(r.song) || !/^[0-9a-f]{8}$/.test(r.rev)
+            || typeof r.title !== "string" || !r.title.trim() || r.title.length > 100) throw Error("invalid song");
+          return new Option(r.title,r.song+"/"+r.rev);
+        });
+        streamChooser.replaceChildren(new Option("曲を選んでください",""),...options);
+        streamChooser.disabled = false;
+        streamError.textContent = "";
+      } catch {
+        test3Catalog = null;
+        streamChooser.replaceChildren(new Option("取得できませんでした",""));
+        streamError.textContent = "読み込めませんでした。戻って開き直すか、通常の曲一覧をお試しください。";
+      }
+    })();
+  }
+  streamChooser.addEventListener("change", () => {
+    ++test3Request;
+    closeTest3File();
+    test3Empty.hidden = !streamChooser.value;
+    test3Status.textContent = "";
+    if (!streamChooser.value || !/^[a-z0-9][a-z0-9-]{0,39}\/[0-9a-f]{8}$/.test(streamChooser.value)) return;
+    test3Song.value = "";
+    test3Frame = document.createElement("iframe");
+    test3Frame.className = "test3-player-frame";
+    test3Frame.title = streamChooser.options[streamChooser.selectedIndex].textContent+"の試聴プレーヤー";
+    test3Frame.setAttribute("sandbox","allow-scripts allow-same-origin");
+    test3Frame.setAttribute("allow","autoplay");
+    test3Frame.referrerPolicy = "no-referrer";
+    test3Frame.src = test3Host + "/s/" + streamChooser.value + "/";
+    test3Stage.appendChild(test3Frame);
+  });
   function packLabel(file) {
     const prefix = file.name.replace(/-[0-9a-f]{8}\.flatview\.html$/,"").replace(/\.flatview\.html$/,"");
     return test3Titles[prefix] || prefix;
@@ -2042,6 +2091,7 @@
     test3Status.textContent = "";
     test3Input.value = "";
     test3Folder.value = "";
+    streamChooser.value = "";
     test3Files = [];
     test3Collection.hidden = true;
     test3Local.hidden = true;
@@ -2053,6 +2103,7 @@
     chordScreen.style.display = "none";
     setSectionTheme(null);
     test3Local.hidden = false;
+    fillStreamCatalog();
   }
   document.getElementById("test3-open").addEventListener("click", () => goToView(["test3-local"]));
   document.getElementById("test3-back").addEventListener("click", goUp);
@@ -2067,6 +2118,7 @@
       return;
     }
     closeTest3File();
+    streamChooser.value = "";
     test3Url = URL.createObjectURL(new Blob([file], {type:"text/html;charset=utf-8"}));
     test3Frame = document.createElement("iframe");
     test3Frame.className = "test3-player-frame";
