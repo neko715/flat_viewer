@@ -945,6 +945,9 @@
   .test3-local-empty,.test3-status {padding:10px 14px;margin:0;font-size:13px;color:#2a476f}
   .test3-status:empty {display:none}
   .test3-player-frame {flex:1;min-height:0;width:100%;border:0}
+  #test3-song {font:inherit;min-height:36px;margin-left:5px;border:1px solid #bacbe4;border-radius:7px;background:white;color:#1d3e6c}
+  #test3-collection[hidden] {display:none!important}
+
   .test3-picker {position:relative;min-height:37px;white-space:nowrap;cursor:pointer}
   .test3-picker input {position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
   .test3-picker:focus-within {outline:2px solid currentColor;outline-offset:2px}
@@ -992,8 +995,10 @@
     <div class="score-topbar"><button type="button" class="back-btn" id="test3-back">‹ 戻る</button>
       <div class="score-title">ローカル試聴</div>
       <label class="back-btn test3-picker"><span>ファイルを選ぶ</span><input id="test3-input" type="file" accept=".flatview.html,.html,text/html"></label>
+      <label class="back-btn test3-picker"><span>フォルダを選ぶ</span><input id="test3-folder" type="file" webkitdirectory multiple></label>
     </div>
     <div class="test3-local-main" id="test3-stage">
+      <label id="test3-collection" class="test3-status" hidden>試聴する曲 <select id="test3-song"><option value="">曲を選んでください</option></select></label>
       <div class="test3-local-empty" id="test3-empty">試聴用の <code>.flatview.html</code> を選んでください。ファイルはサーバーに送信されません。</div>
       <p class="test3-status" id="test3-status" role="status" aria-live="polite"></p>
     </div>
@@ -2014,6 +2019,16 @@
   const test3Empty = document.getElementById("test3-empty");
   const test3Status = document.getElementById("test3-status");
   let test3Url = null, test3Frame = null, test3Request = 0;
+  const test3Folder = document.getElementById("test3-folder");
+  const test3Collection = document.getElementById("test3-collection");
+  const test3Song = document.getElementById("test3-song");
+  const test3Titles = {donpan:"ドンパン節",tegami:"手紙",isoginchaku:"イソギンチャクの舞踏会",hungarian6:"ハンガリア舞曲 第6番",jounetsu:"情熱大陸",ponyo:"崖の上のポニョ",spanishdance1:"スペイン舞曲 No.1",spanishcoffee:"スパニッシュコーヒー",summer:"Summer",yagigaya:"八木が谷中学校 校歌",aladdin:"アラジンメドレー",sherry:"シェリーにくちづけ",zankoku:"残酷な天使のテーゼ",anniversary:"アニヴァーサリーマーチ"};
+  let test3Files = [];
+  function packLabel(file) {
+    const prefix = file.name.replace(/-[0-9a-f]{8}\.flatview\.html$/,"").replace(/\.flatview\.html$/,"");
+    return test3Titles[prefix] || prefix;
+  }
+
   function closeTest3File() {
     test3Frame?.remove();
     test3Frame = null;
@@ -2026,6 +2041,9 @@
     test3Empty.hidden = false;
     test3Status.textContent = "";
     test3Input.value = "";
+    test3Folder.value = "";
+    test3Files = [];
+    test3Collection.hidden = true;
     test3Local.hidden = true;
   }
   function showTest3Local() {
@@ -2038,8 +2056,7 @@
   }
   document.getElementById("test3-open").addEventListener("click", () => goToView(["test3-local"]));
   document.getElementById("test3-back").addEventListener("click", goUp);
-  test3Input.addEventListener("change", async () => {
-    const file = test3Input.files[0];
+  async function loadTest3File(file) {
     if (!file) return;
     const req = ++test3Request;
     const header = await file.slice(0, 4096).text();
@@ -2061,6 +2078,23 @@
     test3Stage.appendChild(test3Frame);
     test3Empty.hidden = true;
     test3Status.textContent = "端末内で開いています · " + file.name;
+  }
+  test3Input.addEventListener("change", () => loadTest3File(test3Input.files[0]));
+  test3Folder.addEventListener("change", async () => {
+    const req = ++test3Request;
+    const candidates = Array.from(test3Folder.files).filter(f => f.name.endsWith(".flatview.html")).slice(0,40);
+    const matches = [];
+    for (const f of candidates) {
+      if ((await f.slice(0,4096).text()).includes('name="flat-view-pack" content="test3-v1"')) matches.push(f);
+    }
+    if (req !== test3Request || test3Local.hidden) return;
+    test3Files = matches;
+    test3Song.replaceChildren(new Option("曲を選んでください",""), ...matches.map((f,i) => new Option(packLabel(f), String(i))));
+    test3Collection.hidden = !matches.length;
+    test3Status.textContent = matches.length ? matches.length+"曲の試聴ファイルが見つかりました。" : "このフォルダに試聴ファイルはありません。";
+  });
+  test3Song.addEventListener("change", () => {
+    if (test3Song.value !== "") loadTest3File(test3Files[Number(test3Song.value)]);
   });
   window.addEventListener("pagehide", closeTest3File);
 
