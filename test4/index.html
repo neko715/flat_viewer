@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>flat-view /test4 | 練習プレーヤー実験室</title>
+<title>flat-view | 試聴版</title>
   <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#3981ff">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
@@ -937,22 +937,16 @@
 
 
 
-  .lab-quick{width:min(100% - 32px,540px);margin:8px auto 18px;color:#172b4a}
-  .lab-hero{position:relative;overflow:hidden;padding:17px 18px;border-radius:19px;background:linear-gradient(120deg,#112745,#224f80);color:#fff;box-shadow:0 8px 20px #11305225}
-  .lab-hero::after{content:"";position:absolute;right:-20px;top:-45px;width:155px;height:155px;border:1px solid #ffffff3a;border-radius:50%;box-shadow:0 0 0 17px #ffffff14,0 0 0 35px #ffffff0c;pointer-events:none}
-  .lab-hero strong{font-size:clamp(19px,5vw,25px);letter-spacing:.01em}
-  .lab-hero p{font-size:12px;margin:5px 0 0;color:#e6f1ff}
-  .lab-eyebrow{font-size:10px;font-weight:800;letter-spacing:.14em;color:#c7ddfb;margin-bottom:6px}
-  .lab-eyebrow span{padding:2px 5px;margin-left:5px;background:#ffffff29;border-radius:4px;color:white}
-  .lab-search{margin:10px 0 0;display:flex;align-items:center;gap:8px;padding:0 10px;background:#f3f7fc;border:1px solid #c7d7ee;border-radius:13px}
-  .lab-search span{font-size:24px;line-height:1;color:#365d8e}
-  .lab-search input{font-size:16px;min-height:44px;min-width:0;flex:1;background:none;border:0;color:#162c4a}
-  .lab-search input:focus-visible{outline:2px solid #276ad0;outline-offset:-2px;border-radius:9px}
+  .lab-quick{width:min(100% - 32px,540px);margin:2px auto 14px;color:var(--text)}
+  .lab-search{display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--bg-soft);border:1px solid var(--border);border-radius:10px}
+  .lab-search svg{width:17px;height:17px;flex:none;color:#526985}
+  .lab-search input{font-size:16px;min-height:44px;min-width:0;flex:1;background:transparent;border:0;color:inherit}
+  .lab-search input:focus-visible{outline:2px solid #276ad0;outline-offset:-2px;border-radius:7px}
   #lab-quick-results:not(:empty){margin-top:9px}
   .lab-quick-label{display:block;margin:0 0 4px;color:#405674;font-size:12px}
-  .lab-quick-list{display:grid;gap:4px}
-  .lab-quick-list button{display:flex;align-items:center;gap:8px;text-align:left;justify-content:space-between;min-height:42px;padding:7px 11px;background:#fff;border:1px solid #d3dfef;border-radius:9px;color:#16385d;font-size:14px}
-  .lab-quick-list button:hover{background:#eaf3ff}
+  .lab-quick-list{display:grid}
+  .lab-quick-list button{display:flex;align-items:center;gap:8px;text-align:left;justify-content:space-between;min-height:44px;padding:7px 7px;background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;color:inherit;font-size:14px}
+  .lab-quick-list button:hover{background:var(--bg-soft)}
   .lab-quick-list button span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lab-quick-list small{flex:none;font-size:11px;color:#506884}
   .test4-entry {width:min(100% - 24px,540px);margin:14px auto 20px;padding:12px;border:1px solid #dbe6f9;border-radius:12px;background:#f2f6ff;color:#254477}
@@ -1029,14 +1023,13 @@
       </figure>
     </div>
     <section class="lab-quick" aria-label="曲にすばやくアクセス">
-      <div class="lab-hero"><div class="lab-eyebrow">GUITAR PRACTICE LAB <span>TEST 04</span></div><strong>次に弾く曲を、すぐ開く。</strong><p>曲名検索と、前に開いたパートへのショートカット。</p></div>
-      <label class="lab-search"><span aria-hidden="true">⌕</span><input id="lab-find" type="search" autocomplete="off" placeholder="曲名を検索（例：スパコ）" aria-label="曲名を検索"></label>
+      <label class="lab-search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8.3" cy="8.3" r="5"></circle><path d="m12 12 4.5 4.5" stroke-linecap="round"></path></svg><input id="lab-find" type="search" autocomplete="off" placeholder="曲名を検索" aria-label="曲名を検索"></label>
       <div id="lab-quick-results" aria-live="polite"></div>
     </section>
     <div class="category-grid" id="category-grid"></div>
     <aside class="test4-entry">
-      <strong>練習プレーヤー実験室 · test4</strong>
-      <p>いつもの曲・パート一覧から、新しい練習プレーヤーを試せます。</p>
+      <strong>試聴ファイル</strong>
+      <p>端末に保存した楽譜ファイルを開けます。</p>
       <button type="button" class="back-btn" id="test4-open">別の試聴ファイルを開く</button>
     </aside>
   </div>
