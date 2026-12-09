@@ -1,4 +1,4 @@
-import {spacedPageProfile, spacedPageSVG} from "./score-geometry.js?v=3";
+import {spacedPageProfile, spacedPageSVG} from "./score-geometry.js?v=4";
 
 export function mountPlayer(embedded, rev, assetURL) {
 const $=id=>document.getElementById(id);

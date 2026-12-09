@@ -68,7 +68,15 @@ export function spacedPageSVG(raw, page) {
       || systems.length !== page.rows.length) throw new Error("Invalid score page");
   for (const [i, system] of systems.entries()) {
     const y = page.rows[i].offset / scale;
-    system.setAttribute("transform", "translate(0 " + y + ") " + (system.getAttribute("transform") || ""));
+    const move = el => el.setAttribute("transform", "translate(0 " + y + ") " + (el.getAttribute("transform") || ""));
+    move(system);
+    // Clef-side brackets and instrument labels live next to the system.
+    const header = system.nextElementSibling;
+    if (header?.classList.contains("systemHeader")) move(header);
+    if (i === systems.length - 1) {
+      const footer = system.parentElement.querySelector(":scope > .pageFooter");
+      if (footer) move(footer);
+    }
     // Only replace the renderer's global staff counter. Do not touch finger
     // numbers, chords, rehearsal letters, or arbitrary score annotation.
     const first = system.querySelector(":scope > .globalStaff > .globalMeasure");

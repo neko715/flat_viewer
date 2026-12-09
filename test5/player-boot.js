@@ -1,5 +1,5 @@
-import {mountPlayer} from "./player.js?v=3";
-import {expandedScoreSVG, geometryFromSVG, validGeometry} from "./score-geometry.js?v=3";
+import {mountPlayer} from "./player.js?v=4";
+import {expandedScoreSVG, geometryFromSVG, validGeometry} from "./score-geometry.js?v=4";
 
 const packHost = "https://test4.flat-view-test3-audio.pages.dev";
 const params = new URLSearchParams(location.search);
