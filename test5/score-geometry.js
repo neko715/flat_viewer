@@ -39,3 +39,46 @@ export function expandedScoreSVG(svg, width) {
     });
   });
 }
+
+export function spacedPageProfile(info) {
+  const pages = info.pages.map(page => ({...page, rows:[]}));
+  const bars = info.bars.map(([n,l,r,t,b]) => {
+    const page = pages[n];
+    let row = page.rows.at(-1);
+    if (!row || row.top !== t || row.bottom !== b) {
+      // The exported rows can overlap slightly in their bounding boxes. Add a
+      // separate number band so a label never covers the TAB of the row above.
+      const gap = Math.ceil(page.w * .078);
+      row = {top:t, bottom:b, offset:(page.rows.length + 1) * gap};
+      page.rows.push(row);
+    }
+    return [n,l,r,t+row.offset,b+row.offset];
+  });
+  for (const page of pages) page.h += page.rows.at(-1)?.offset || 0;
+  return {pages,bars};
+}
+
+export function spacedPageSVG(raw, page) {
+  const doc = new DOMParser().parseFromString(raw, "image/svg+xml");
+  const svg = doc.documentElement;
+  const scale = Number(svg.querySelector(":scope > g")?.getAttribute("transform")?.match(/^scale\(([-+\d.eE]+)\)$/)?.[1]);
+  const systems = svg.querySelectorAll("g.system");
+  const viewBox = svg.getAttribute("viewBox")?.trim().split(/[ ,]+/).map(Number);
+  if (svg.localName !== "svg" || !(scale > 0) || viewBox?.length !== 4 || !viewBox.every(Number.isFinite)
+      || systems.length !== page.rows.length) throw new Error("Invalid score page");
+  for (const [i, system] of systems.entries()) {
+    const y = page.rows[i].offset / scale;
+    system.setAttribute("transform", "translate(0 " + y + ") " + (system.getAttribute("transform") || ""));
+    // Only replace the renderer's global staff counter. Do not touch finger
+    // numbers, chords, rehearsal letters, or arbitrary score annotation.
+    const first = system.querySelector(":scope > .globalStaff > .globalMeasure");
+    for (const label of first?.querySelectorAll(":scope > text") || []) {
+      if (/^\d+$/.test(label.textContent.trim()) && label.getAttribute("font-size")==="2"
+        && /^translate\(0 -[\d.]+\)$/.test(label.getAttribute("transform") || "")) label.remove();
+    }
+  }
+  viewBox[3] = page.h;
+  svg.setAttribute("viewBox", viewBox.join(" "));
+  svg.setAttribute("height", String(page.h));
+  return new XMLSerializer().serializeToString(svg);
+}

@@ -246,4 +246,4 @@ body.dock-ui .dock-rehearsal-buttons button[aria-current="location"]{background:
 .horizontal-measure-numbers{bottom:auto;height:22px;background:#fff;border-bottom:1px solid #edf1f6}
 .horizontal-measure-numbers .score-measure-number{margin:4px 0 0 2px}
 .paper .cursor{top:22px;height:calc(100% - 22px)}
-.vertical-measure-numbers .score-measure-number{transform:translateY(calc(-100% - 1px));padding:0 2px;background:#fffffff0;border-radius:2px}
+.vertical-measure-numbers .score-measure-number{transform:translateY(calc(-100% - 1px));padding:0 2px;background:#fff;border-radius:2px}

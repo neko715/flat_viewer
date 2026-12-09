@@ -1,5 +1,5 @@
-import {mountPlayer} from "./player.js?v=2";
-import {expandedScoreSVG, geometryFromSVG, validGeometry} from "./score-geometry.js";
+import {mountPlayer} from "./player.js?v=3";
+import {expandedScoreSVG, geometryFromSVG, validGeometry} from "./score-geometry.js?v=3";
 
 const packHost = "https://test4.flat-view-test3-audio.pages.dev";
 const params = new URLSearchParams(location.search);
@@ -69,7 +69,7 @@ async function prepareScore(pack) {
   const m = pack.manifest;
   const view = part && pack.partViews?.[part];
   const source = view?.file || pack.score;
-  const controller = AbortSignal.timeout(18000);
+  const controller = AbortSignal.timeout(35000);
   const [raw, reference] = await Promise.all([
     fetch(source, {credentials:"omit", signal:controller}).then(response => {
       if (!response.ok) throw new Error("Score SVG unavailable");

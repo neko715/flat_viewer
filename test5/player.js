@@ -1,3 +1,5 @@
+import {spacedPageProfile, spacedPageSVG} from "./score-geometry.js?v=3";
+
 export function mountPlayer(embedded, rev, assetURL) {
 const $=id=>document.getElementById(id);
 const data=embedded.manifest,slots=data.slots;
@@ -1235,6 +1237,12 @@ const layoutStatus=document.createElement('span');layoutStatus.className='vertic
 $('scroll').append(verticalRoot,layoutStatus);
 let vertical=null,verticalPagePack=null,verticalRequest=null,layoutGeneration=0,pageScale=1;
 const pageGap=12;
+const pageLoaders=new WeakMap();
+const verticalPrefetch=new IntersectionObserver(entries=>{
+ for(const e of entries)if(e.isIntersecting){
+  verticalPrefetch.unobserve(e.target);pageLoaders.get(e.target)?.();
+ }
+},{root:$('scroll'),rootMargin:'750px 0px'});
 if(compactZoom){
  const backTo=document.createElement('button');
  backTo.type='button';backTo.className='lab-back-to-cursor';backTo.textContent='再生位置へ';backTo.setAttribute('aria-label','再生位置へ');backTo.hidden=true;
@@ -1454,17 +1462,41 @@ function createVerticalArticle(page,i){
  const label=document.createElement('span');label.textContent=(i+1)+'ページ目を読み込めませんでした。';
  const retry=document.createElement('button');retry.type='button';retry.textContent='再試行';
  fallback.append(label,retry);el.append(img,fallback);
- let tries=0;
- const refresh=()=>{img.loading='eager';img.src=assetURL(page.file)+'?retry='+ ++tries;};
- retry.onclick=()=>{retry.disabled=true;label.textContent='読み込み中…';refresh();};
- img.onload=()=>{if(document.activeElement===retry)sheetZoomZone.focus({preventScroll:true});fallback.hidden=true;img.hidden=false;};
- img.onerror=()=>{
-  if(!vertical?.articles.includes(el))return;
-  if(tries===0){refresh();return;}
+ let tries=0, ownedURL=null;
+ const showError=()=>{
   img.hidden=true;fallback.hidden=false;retry.disabled=false;
   label.textContent=(i+1)+'ページ目を読み込めませんでした。';
  };
- img.src=assetURL(page.file);return el;
+ const refresh=async()=>{
+  const attempt=tries++;
+  try{
+   const url=assetURL(page.file)+(attempt?'?retry='+attempt:'');
+   const res=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(12000)});
+   if(!res.ok)throw Error('Score page unavailable');
+   const raw=await res.text();
+   if(raw.length>6000000)throw Error('Score page too large');
+   const changed=spacedPageSVG(raw,page);
+   if(!el.isConnected)return;
+   if(ownedURL)URL.revokeObjectURL(ownedURL);
+   ownedURL=URL.createObjectURL(new Blob([changed],{type:'image/svg+xml'}));
+   img.loading='eager';img.src=ownedURL;
+  }catch{
+   if(!el.isConnected)return;
+   if(tries===1)refresh();else showError();
+  }
+ };
+ retry.onclick=()=>{retry.disabled=true;label.textContent='読み込み中…';refresh();};
+ img.onload=()=>{
+  if(ownedURL){URL.revokeObjectURL(ownedURL);ownedURL=null;}
+  if(document.activeElement===retry)sheetZoomZone.focus({preventScroll:true});
+  fallback.hidden=true;img.hidden=false;
+ };
+ img.onerror=()=>{
+  if(ownedURL){URL.revokeObjectURL(ownedURL);ownedURL=null;}
+  if(!el.isConnected)return;
+  if(tries===1)refresh();else showError();
+ };
+ pageLoaders.set(el,refresh);return el;
 }
 async function requestPlayerLayout(layout){
  const generation=++layoutGeneration;
@@ -1474,6 +1506,7 @@ async function requestPlayerLayout(layout){
   if(verticalRequest){verticalRequest.cancel.abort();verticalRequest=null;}
   if(vertical){
    const anchor=manualViewport?readingMeasureAnchor():null;
+   for(const article of vertical.articles)verticalPrefetch.unobserve(article);
    vertical=null;verticalRoot.hidden=true;verticalRoot.replaceChildren();$('paper').hidden=false;
    sheetZoomZone.classList.remove('vertical-mode');
    if(anchor)restoreReadingMeasure(anchor);else realignActiveLayout();
@@ -1489,8 +1522,9 @@ async function requestPlayerLayout(layout){
    verticalRequest=pending;
   }
   const pack=verticalPagePack||await verticalRequest.promise;if(generation!==layoutGeneration)return;
-  const part=visible()?.id, info=pack.parts?.[part];
-  if(!verifyPageProfile(info)||pack.rev!==rev)throw Error('Incompatible page layout');
+  const part=visible()?.id, original=pack.parts?.[part];
+  if(!verifyPageProfile(original)||pack.rev!==rev)throw Error('Incompatible page layout');
+  const info=spacedPageProfile(original);
   verticalPagePack=pack;
   const articles=info.pages.map(createVerticalArticle);
   const anchor=manualViewport?readingMeasureAnchor():null;
@@ -1498,6 +1532,7 @@ async function requestPlayerLayout(layout){
   showVerticalNumbers(info,articles);
   verticalRoot.replaceChildren(...articles);verticalRoot.hidden=false;$('paper').hidden=true;
   sheetZoomZone.classList.add('vertical-mode');sizePages();
+  for(const article of articles)verticalPrefetch.observe(article);
   layoutStatus.hidden=true;
   if(anchor)restoreReadingMeasure(anchor);else realignActiveLayout();
  }catch(e){
