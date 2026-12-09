@@ -255,3 +255,11 @@ body.dock-ui .dock-rehearsal-buttons button[aria-current="location"]{background:
   position:sticky;top:0;right:auto;bottom:auto;left:auto;z-index:3;
  }
 }
+
+/* The return cue sits in the horizontal number band, not on the music. */
+.fv5-player .lab-printed-return-cue{
+ position:absolute;z-index:3;top:2px;right:8px;padding:1px 6px;
+ border-radius:4px;background:#eef4ff;color:#254a89;font-size:11px;
+ line-height:16px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none;user-select:none
+}
+.fv5-player .lab-printed-return-cue[hidden]{display:none}

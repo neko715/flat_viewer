@@ -466,6 +466,7 @@ function draw(t,force=false){
  const turned=!force&&state.playing&&previous&&(
   i!==state.last&&slot.m<previous.m||state.loop&&Number.isFinite(lastViewportClock)&&t<lastViewportClock-.04);
  lastViewportClock=t;
+ paintPrintedReturnCue(t,i);
  if(!vertical&&compactZoom){
   if(!state.loop&&loopAutoZoom&&!manualViewport)restoreLoopZoom(now);
   if(state.playing&&turned&&viewportFollowing&&!manualViewport){
@@ -883,6 +884,10 @@ let lastViewportClock=null,centeredRepeat=null,loopAutoZoom=null,loopZoomMotion=
 const reducedScoreMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const repeatLeadSlots=new Array(slots.length).fill(-1),repeatLeadSeconds=1.55;
 let leadRepeatPlan=null,repeatAutoScale=null,repeatZoomBack=null;
+const printedReturnCue=document.createElement('span');
+printedReturnCue.className='lab-printed-return-cue';printedReturnCue.hidden=true;
+printedReturnCue.setAttribute('aria-hidden','true');
+sheetZoomZone.after(printedReturnCue);
 for(let i=slots.length-2,next=-1;i>=0;i--){
  if(slots[i+1].m<slots[i].m)next=i+1;
  repeatLeadSlots[i]=next;
@@ -918,10 +923,32 @@ function advanceRepeatZoom(now,t,slot,i){
   repeatAutoScale=null;repeatZoomBack=null;
  }
 }
+function readabilityRepeat(next){
+ const dest=slots[next],before=slots[next-1],width=sheetZoomZone.clientWidth;
+ if(vertical||!dest||!before||!width||dest.m<=1)return false;
+ const measures=before.m-dest.m;
+ // Keep short repeats in view. For wider passages an aggressive zoom would
+ // make the score unreadable, so keep the current scale and turn on the beat.
+ if(measures<7||measures>12)return false;
+ const needed=(before.x+before.w-dest.x)*(repeatAutoScale?.scale??state.scale);
+ const usable=width-2*Math.min(width*.04,24);
+ return needed>usable/.72;
+}
+function paintPrintedReturnCue(t,i){
+ const next=repeatLeadSlots[i],dest=slots[next];
+ const soon=dest&&dest.t-t>0&&dest.t-t<=1.2;
+ const show=Boolean(compactZoom&&state.playing&&!state.loop&&viewportFollowing&&!manualViewport&&
+  !loopDragRange&&$('follow').checked&&soon&&readabilityRepeat(next));
+ printedReturnCue.hidden=!show;
+ if(show&&printedReturnCue.dataset.measure!==String(dest.m)){
+  printedReturnCue.dataset.measure=String(dest.m);
+  printedReturnCue.textContent='↶ '+dest.m;
+ }
+}
 function snapPrintedRepeat(next){
  const from=slots[next],before=slots[next-1];
  if(!from||!before)return false;
- if(from.m<=1||before.m-from.m>12)return true;
+ if(from.m<=1||before.m-from.m>12||readabilityRepeat(next))return true;
  const width=sheetZoomZone.clientWidth;
  return !vertical&&width>0&&Math.abs(before.x+before.w-from.x)*(repeatAutoScale?.scale??state.scale)>width*3;
 }
