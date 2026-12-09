@@ -1252,7 +1252,9 @@ if(compactZoom){
  };
 }
 function pageZoomRatio(){
- return Math.max(1,Math.min(950,sheetZoomZone.clientWidth-14))/vertical.data.pages[0].w*pageScale;
+ const width=sheetZoomZone.clientWidth;
+ const gutters=Math.max(14,Math.min(44,Math.round(width*.09)));
+ return Math.max(1,Math.min(950,width-gutters))/vertical.data.pages[0].w*pageScale;
 }
 function sizePages(){
  const ratio=pageZoomRatio();vertical.ratio=ratio;

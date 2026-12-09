@@ -18,7 +18,7 @@ body.fv5-player #primary-controls .compact-toolbar {
 body.fv5-player[data-dock-side="right"] .compact-toolbar {margin-right:112px}
 body.fv5-player[data-dock-side="left"] #primary-controls .compact-toolbar {
   display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));justify-items:center;
-  gap:0;margin-left:97px;margin-right:25px;
+  gap:0;max-width:288px;margin-left:97px;margin-right:25px;
 }
 /* Native-style white marks with a full-size 44px interaction area. */
 body.fv5-player #primary-controls .compact-toolbar :is(#play,.dock-btn) {
