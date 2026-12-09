@@ -247,3 +247,11 @@ body.dock-ui .dock-rehearsal-buttons button[aria-current="location"]{background:
 .horizontal-measure-numbers .score-measure-number{margin:4px 0 0 2px}
 .paper .cursor{top:22px;height:calc(100% - 22px)}
 .vertical-measure-numbers .score-measure-number{transform:translateY(calc(-100% - 1px));padding:0 2px;background:#fff;border-radius:2px}
+
+/* Stick to the score viewport vertically, but pan with the engraved bars. */
+@supports (overflow: clip){
+ .fv5-player #paper{overflow:clip}
+ .fv5-player .horizontal-measure-numbers{
+  position:sticky;top:0;right:auto;bottom:auto;left:auto;z-index:3;
+ }
+}
