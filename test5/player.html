@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://test4.flat-view-test3-audio.pages.dev; img-src 'self' data: blob: https://test4.flat-view-test3-audio.pages.dev; base-uri 'none'; form-action 'none'">
+<title>楽譜プレーヤー</title>
+<link rel="stylesheet" href="./player.css">
+<link rel="stylesheet" href="./player-skin.css">
+</head><body class="compact dock-ui fv5-player" data-dock-side="left">
+<div class="fv5-boot" id="fv5-boot" role="status">
+ <span id="fv5-boot-text">譜面を読み込み中…</span>
+ <div id="fv5-boot-actions" hidden><button id="fv5-boot-retry" type="button">再試行</button><button id="fv5-boot-original" type="button">Flat表示</button></div>
+</div>
+<main class="shell" id="fv5-content" inert aria-hidden="true">
+<section id="primary-controls" class="card" aria-label="再生コントロール">
+<div class="bar"><button id="play" class="primary" data-playing="false">▶ 再生</button><button id="zero">先頭へ</button><button id="third">A · 3周目へ</button><button id="loop" aria-pressed="false">区間ループ</button><label class="small"><input id="follow" type="checkbox" checked> 譜面を追う</label><output class="status" id="status" aria-live="polite"></output></div>
+<div class="seeker"><label for="seek" class="small">位置</label><input id="seek" type="range" min="0" step=".01" value="0"><output class="times" id="time" for="seek"></output></div>
+<div class="bar"><label for="position" class="small">小節</label><select id="position"></select><span id="sections" class="bar"></span><label for="view" class="small">譜面表示</label><select id="view"><option value="">全パート</option></select></div>
+<details><summary>ループする区間を指定</summary><div class="bar"><label for="loopStart">開始</label><select id="loopStart"></select><label for="loopEnd">終了</label><select id="loopEnd"></select></div><small>「終了」は、その小節の最後まで。反復は周回も選べます。</small></details>
+</section>
+<div class="card sheet" id="scroll" aria-label="Flat公式SVGの合奏譜" tabindex="0"><div class="paper" id="paper"><img id="score" alt="楽譜"><div class="cursor" id="marker" aria-hidden="true" hidden></div></div></div>
+<section id="mix-card" class="card" aria-label="パート別音量"><div class="bar"><strong>パート別音量</strong><button id="allOn" class="mini">全員オン</button><button id="allOff" class="mini">全員ミュート</button></div><div class="mixer" id="mixer"></div><span class="note">同期：Flat公式MIDI＋元譜の反復。特殊奏法はFlatの書き出し音源に従います。</span></section>
+</main>
+<script type="module" src="./player-boot.js"></script></body></html>

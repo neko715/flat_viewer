@@ -1,0 +1,87 @@
+/* Existing Flat-view frame palette. The test4 engine does not depend on these tokens. */
+body.fv5-player {
+  --fv5-border:#e6e8eb;--fv5-ink:#1a1d21;
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Inter","Helvetica Neue",Arial,sans-serif;
+}
+/* Pixel-sampled from the production mobile dock: RGB 21, 101, 239. */
+body.fv5-player #primary-controls {
+  --fv5-blue:#1565ef;
+  height:58px;
+  padding:7px 8px;
+  background:var(--fv5-blue);
+  border:0;
+}
+body.fv5-player #primary-controls .compact-toolbar {
+  min-height:44px;max-width:none;gap:4px;justify-content:flex-start;
+  font-variant-numeric:tabular-nums;
+}
+body.fv5-player[data-dock-side="right"] .compact-toolbar {margin-right:112px}
+body.fv5-player[data-dock-side="left"] #primary-controls .compact-toolbar {
+  display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));justify-items:center;
+  gap:0;margin-left:97px;margin-right:25px;
+}
+/* Native-style white marks with a full-size 44px interaction area. */
+body.fv5-player #primary-controls .compact-toolbar :is(#play,.dock-btn) {
+  appearance:none;position:relative;flex:0 0 44px;
+  width:44px;height:44px;min-width:44px;min-height:44px;
+  margin:0;padding:0;border:0;box-shadow:none;background:transparent;
+  color:var(--fv5-blue);font-size:0;isolation:isolate;
+}
+body.fv5-player #primary-controls .compact-toolbar :is(#play,.dock-btn)::after {
+  content:"";position:absolute;inset:8px;border-radius:50%;
+  background:#fff;z-index:-1;
+}
+body.fv5-player #primary-controls .compact-toolbar #play::after {inset:6px}
+body.fv5-player #primary-controls .compact-toolbar #play::before {width:18px;height:18px}
+body.fv5-player #primary-controls .compact-toolbar .dock-btn::before {display:block;width:16px;height:16px}
+body.fv5-player #primary-controls .compact-toolbar .dock-btn[aria-expanded=true]::after {background:#dbe9ff}
+body.fv5-player #primary-controls .compact-toolbar #measures-button[data-looping=true]::after {
+  box-shadow:0 0 0 2px #a0d1ff;
+}
+body.fv5-player #primary-controls .compact-toolbar :is(#play,.dock-btn):focus-visible {outline-offset:-1px}
+body.fv5-player .dock-pop {
+  background:#fff;color:var(--fv5-ink);
+  border-color:var(--fv5-border);border-radius:12px;
+  box-shadow:0 6px 24px #182c5926;
+  bottom:calc(100% + 6px);
+}
+body.fv5-player[data-dock-side="left"] .dock-pop {right:7px}
+body.fv5-player .dock-heading {min-height:44px;border-color:var(--fv5-border)}
+body.fv5-player .fv5-submenu {
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:7px;padding-top:9px;border-top:1px solid var(--fv5-border);
+}
+body.fv5-player .fv5-submenu .fv5-submenu-button,
+body.fv5-player .fv5-legacy-button,body.fv5-player .fv5-loop-back {
+  border:1px solid var(--fv5-border);background:#f7f8fa;color:var(--fv5-ink);
+  min-height:44px;font-size:13px;padding:5px 9px;
+}
+body.fv5-player .fv5-submenu .fv5-submenu-button[aria-expanded=true] {background:#eaf1ff}
+body.fv5-player .fv5-submenu .fv5-submenu-button[data-looping=true] {
+  color:#184aaf;border-color:#c5d4fb;background:#eaf1ff;
+}
+body.fv5-player .fv5-loop-back {margin-right:auto}
+body.fv5-player #loop-tools-popup .dock-heading strong {margin-right:auto}
+body.fv5-player .lab-measure-pos {display:inline}
+body.fv5-player .sheet.vertical-mode {background:#f7f8fa}
+body.fv5-player .dock-pop :focus-visible{outline:2px solid #3064e6;outline-offset:2px}
+.fv5-boot {
+  position:absolute;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;
+  gap:10px;padding:18px;text-align:center;color:#6b7280;background:#fff;
+}
+.fv5-boot [hidden],.fv5-boot[hidden]{display:none !important}
+.fv5-boot button {min-height:44px}
+#fv5-content[inert]{visibility:hidden}
+body.fv5-player .volume-first-tip {background:#173563}
+body.fv5-player .volume-first-tip::after {background:#173563;left:min(218px,83%)}
+body.fv5-player .lab-pickup,
+body.fv5-player .lab-solo-focus button,
+body.fv5-player .stem .mini[aria-pressed=true] {
+  color:#2458a7;background:#ecf3ff;border-color:#c8d9f7;
+}
+body.fv5-player .lab-count-display {background:#173563}
+body.fv5-player .lab-metro-volume input,body.fv5-player .lab-count-option input {accent-color:#3869e5}
+@media(max-width:285px) {
+  body.fv5-player[data-dock-side=left] #primary-controls .compact-toolbar {margin-left:78px;margin-right:2px}
+  body.fv5-player[data-dock-side=right] .compact-toolbar {margin-right:80px}
+}
