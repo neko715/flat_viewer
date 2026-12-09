@@ -588,11 +588,16 @@ if(playerConfig.get('simple')==='1'){
   if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='flat-view-show-mix-tip'||tipUsed)return;
   tipUsed=true;
   if(opened)return;
-  volumeTip.hidden=false;tipTimer=setTimeout(dismissVolumeTip,5000);
+  volumeTip.hidden=false;
+  const anchor=mixPanel.b.getBoundingClientRect(), tip=volumeTip.getBoundingClientRect();
+  const arrow=Math.min(Math.max(12,tip.width-12),Math.max(12,anchor.left+anchor.width/2-tip.left));
+  volumeTip.style.setProperty('--fv5-tip-arrow',Math.round(arrow)+'px');
+  tipTimer=setTimeout(dismissVolumeTip,5000);
  });
  function showPopup(which){
   if(which){dismissVolumeTip();if(which===mixPanel)tipUsed=true;}
   opened=which;
+  bars.b.setAttribute('aria-controls',(which===loopPanel?loopPanel:bars).pop.id);
   for(const x of [bars,mixPanel,loopPanel]){
    x.pop.hidden=x!==which;x.b.setAttribute('aria-expanded',String(x===which||x===bars&&which===loopPanel));
   }

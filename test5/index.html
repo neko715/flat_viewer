@@ -1161,14 +1161,29 @@
 
 </div>
 
-<!-- pdf.js（同一オリジンのPDFをcanvasに描画して印刷するために使用） -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-
 <script>
-  // pdf.js の Worker を設定
-  if (window.pdfjsLib) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  // Do not wait for the optional PDF runtime before rendering the library.
+  let fv5PdfRuntime;
+  function loadPdfRuntime() {
+    fv5PdfRuntime ??= new Promise((resolve,reject) => {
+      const base="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+      const script=document.createElement("script");
+      const fail=()=>{
+        clearTimeout(timer);script.remove();fv5PdfRuntime=null;
+        reject(new Error("印刷ライブラリを読み込めませんでした"));
+      };
+      const timer=setTimeout(fail,12000);
+      script.src=base+"pdf.min.js";
+      script.onload=()=>{
+        clearTimeout(timer);
+        if(!window.pdfjsLib){fail();return;}
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.js";
+        resolve(window.pdfjsLib);
+      };
+      script.onerror=fail;
+      document.head.append(script);
+    });
+    return fv5PdfRuntime;
   }
 
   // 曲データ
@@ -2551,10 +2566,15 @@
     if (!song || song.iframeOnly) return;
 
     const pdfUrl = `/${song.id}.pdf`;
-
+    const printWindow=window.open("","_blank");
+    if(!printWindow){alert("ポップアップがブロックされました。ブラウザの設定を確認してください。");return;}
+    printWindow.document.title="楽譜の印刷";
+    printWindow.document.body.textContent="印刷用の楽譜を準備しています…";
     setPrintButtonLoading(true);
     try {
-      const loadingTask = pdfjsLib.getDocument(pdfUrl);
+      const pdfjs=await loadPdfRuntime();
+      if(printWindow.closed)return;
+      const loadingTask = pdfjs.getDocument(pdfUrl);
       const pdf = await loadingTask.promise;
 
       // 印刷用に高解像度でレンダリング
@@ -2578,8 +2598,9 @@
         });
       }
 
-      openPrintWindow(pageImages, song.title);
+      if(!printWindow.closed)openPrintWindow(pageImages, song.title, printWindow);
     } catch (err) {
+      if(!printWindow.closed)printWindow.close();
       console.error("PDFの印刷準備に失敗しました:", err);
       alert(
         "楽譜PDFの印刷準備に失敗しました。\n" +
@@ -2597,12 +2618,7 @@
   }
 
   // レンダリング済みページ画像を新規ウィンドウに並べて印刷する
-  function openPrintWindow(pageImages, title) {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
-      alert("ポップアップがブロックされました。ブラウザの設定でポップアップを許可してください。");
-      return;
-    }
+  function openPrintWindow(pageImages, title, printWindow) {
 
     // インラインで幅・高さを両方pxで固定すると、印刷時に幅だけが
     // ページ幅へ縮小されて縦横比が崩れるため、画像側には指定を持たせず

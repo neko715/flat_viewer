@@ -239,4 +239,3 @@ body.dock-ui .dock-rehearsal-buttons button[aria-current="location"]{background:
 .score-style-page img[hidden],.lab-sheet-retry[hidden]{display:none!important}
 .lab-sheet-retry{position:absolute;top:14px;left:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;padding:8px;font-size:13px;color:#244363}
 .lab-sheet-retry button{min-height:44px;color:#183e62;background:#fff;border:1px solid #b2c7dc}
-

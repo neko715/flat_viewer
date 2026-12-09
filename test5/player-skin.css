@@ -73,7 +73,7 @@ body.fv5-player .dock-pop :focus-visible{outline:2px solid #3064e6;outline-offse
 .fv5-boot button {min-height:44px}
 #fv5-content[inert]{visibility:hidden}
 body.fv5-player .volume-first-tip {background:#173563}
-body.fv5-player .volume-first-tip::after {background:#173563;left:min(218px,83%)}
+body.fv5-player .volume-first-tip::after {background:#173563;left:var(--fv5-tip-arrow, min(218px,83%))}
 body.fv5-player .lab-pickup,
 body.fv5-player .lab-solo-focus button,
 body.fv5-player .stem .mini[aria-pressed=true] {
