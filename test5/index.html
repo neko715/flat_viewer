@@ -2077,7 +2077,7 @@
   const fv5Mobile = matchMedia("(max-width:600px), (max-width:950px) and (max-height:500px) and (pointer:coarse)");
   function fv5PlayerURL(song, rev) {
     const u = new URL("./player.html", location.href);
-    u.searchParams.set("build", "6");
+    u.searchParams.set("build", "7");
     u.searchParams.set("song", song);
     u.searchParams.set("rev", rev);
     u.searchParams.set("simple","1");

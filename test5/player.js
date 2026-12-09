@@ -486,7 +486,8 @@ function draw(t,force=false){
   updateReturnToPlayhead(x);
   if(state.playing){
    if(viewportCanFollow(x)){
-    if(state.loop)settleLoopViewport({x});else if(!leadRepeatViewport(t,i))followScoreCursor(x,now);
+    if(state.loop)settleLoopViewport({x});
+     else if(!followHeldPrintedRepeat(x,now,i)&&!leadRepeatViewport(t,i))followScoreCursor(x,now);
    }
   }else if(force&&!manualViewport&&state.tapViewport==null){
    if(state.loop&&compactZoom)settleLoopViewport({x},true);
@@ -960,6 +961,7 @@ function leadRepeatViewport(t,i){
    const holding=repeatAutoScale&&!repeatZoomBack&&next<=repeatAutoScale.through;
    const through=printedRepeatThrough(next);
    repeatAutoScale??={scale:base,fit:state.fitAtMinimum,through};
+   if(!holding)Object.assign(repeatAutoScale,{from:next,left:Math.min(destination,previous),right:Math.max(destination,previous),motion:null});
    repeatAutoScale.through=Math.max(repeatAutoScale.through,through);
    repeatZoomBack=null;
    // On later passes keep this zoom; only a tighter fit may shrink it further.
@@ -1062,6 +1064,26 @@ function centerRepeatPass(from,to){
  }
  centeredRepeat={through,speed:null};
  followEasing=true;
+}
+function followHeldPrintedRepeat(x,now,i){
+ const repeat=repeatAutoScale,z=sheetZoomZone,w=z.clientWidth;
+ if(!repeat||repeatZoomBack||i<repeat.from||i>repeat.through||!w)return false;
+ const scale=state.scale,max=Math.max(0,z.scrollWidth-w),pad=Math.min(5,w*.018);
+ const l=Math.max(0,repeat.right*scale-w+pad),r=Math.min(max,repeat.left*scale-pad);
+ if(l>r)return false; // Resize made the held span too wide; use normal visibility rules.
+ const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+ const target=clamp(x-w*.5,l,r), old=repeat.motion;
+ const dt=old?clamp(now-old.at,0,40):0;
+ const from=old&&Math.abs(old.left-z.scrollLeft)<1.1?old.left:z.scrollLeft;
+ const limit=clamp(w*.07,18,36)*dt/1000;
+ const drift=clamp((target-from)*(1-Math.exp(-dt/1400)),-limit,limit);
+ // Preserve fractional movement on browsers whose scrollLeft is an integer.
+ let position=clamp(from+drift,0,max);
+ if(x<position||x>position+w)position=clamp(position,Math.max(0,x-w+1),Math.min(max,x-1));
+ repeat.motion={at:now,left:position};
+ followFrame=null;leadRepeatPlan=null;
+ if(Math.abs(position-z.scrollLeft)>=.55)moveScoreViewport(position);
+ return true;
 }
 function followScoreCursor(x,now=performance.now()){
  const zone=$('scroll'),width=zone.clientWidth;
