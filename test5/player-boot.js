@@ -1,4 +1,4 @@
-import {mountPlayer} from "./player.js?v=4";
+import {mountPlayer} from "./player.js?v=6";
 import {expandedScoreSVG, geometryFromSVG, validGeometry} from "./score-geometry.js?v=4";
 
 const packHost = "https://test4.flat-view-test3-audio.pages.dev";

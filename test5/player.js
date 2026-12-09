@@ -269,16 +269,16 @@ function clock(audioAt=state.ctx?.currentTime){
  const [a,b]=limits(),l=b-a;
  return a+((state.base-a+elapsed)%l+l)%l;
 }
-function stop(){
+function stop(preserveRepeat=false){
  clearInterval(state.timer);
  for(const n of state.sources){try{n.stop();}catch{}n.disconnect();}
  resetViewportFollow();resetCountIn();clearWindowMetronome();updateReturnToPlayhead(null);
  missingStems.clear();paintMixerFailure();
- state.sources=[];state.windows=[];state.playing=false;state.starting=false;state.loading=null;cancelRepeatScale();$('play').textContent='▶ 再生';$('play').dataset.playing='false';
+ state.sources=[];state.windows=[];state.playing=false;state.starting=false;state.loading=null;if(!preserveRepeat||repeatZoomBack)cancelRepeatScale();$('play').textContent='▶ 再生';$('play').dataset.playing='false';
 }
-function jump(t,keep=false,stay=false){
+function jump(t,keep=false,stay=false,pause=false){
  if(!stay&&Math.abs(t-clock())>.08)clearViewportHold();
- ++state.token;stop();state.base=Math.max(0,Math.min(t,data.duration-.001));
+ ++state.token;stop(pause);state.base=Math.max(0,Math.min(t,data.duration-.001));
  const [a,b]=limits();
  if(state.loop&&(state.base<a||state.base>=b)){state.loop=false;$('loop').setAttribute('aria-pressed','false');}
  const here=plan(state.base);
@@ -500,7 +500,7 @@ function draw(t,force=false){
  if(state.playing||force)recordPracticePosition(slot,t);
  if(!state.starting)$('status').textContent=(state.playing?'再生中':'待機中')+' · '+partLabel(slot);
 }
-$('play').onclick=()=>wantsPlayback()?jump(audibleClock(),false,true):start(true);
+$('play').onclick=()=>wantsPlayback()?jump(audibleClock(),false,true,true):start(true);
 $('zero').onclick=()=>jump(0,wantsPlayback());
 $('third').onclick=()=>{jump(slots[third].t);start();};
 $('position').onchange=()=>jump(slots[Number($('position').value)].t,wantsPlayback());
@@ -901,7 +901,10 @@ function cancelRepeatScale(){
  moveScoreViewport(source*state.scale-before);
 }
 function advanceRepeatZoom(now,t,slot,i){
- if(!repeatZoomBack||!repeatAutoScale||vertical)return;
+ if(!repeatAutoScale||vertical||!state.playing)return;
+ // Restore after the full printed repeat, not at the start of a second pass.
+ if(!repeatZoomBack&&i>repeatAutoScale.through)repeatZoomBack={start:now,from:state.scale};
+ if(!repeatZoomBack)return;
  const anim=repeatZoomBack,z=sheetZoomZone;
  const f=Math.max(0,Math.min(1,(now-anim.start)/1050));
  if(!f)return;
@@ -927,6 +930,16 @@ function landPrintedRepeat(t,slot,i){
  centeredRepeat=null;followEasing=false;
  moveScoreViewport(x-followInset(z));
 }
+function printedRepeatThrough(next){
+ const first=slots[next].m,last=slots[next-1].m;
+ let through=next;
+ while(through+1<slots.length){
+  const measure=slots[through+1].m;
+  if(measure<first||measure>last)break;
+  through++;
+ }
+ return through;
+}
 function leadRepeatViewport(t,i){
  if(reducedScoreMotion.matches)return false;
  const next=repeatLeadSlots[i],z=sheetZoomZone;
@@ -944,9 +957,13 @@ function leadRepeatViewport(t,i){
   // destination before the jump would otherwise shrink the score about twice as much.
   const target=Math.min(base,Math.max(.035,base*.15,(w-2*gutter)/Math.max(1,widthNeeded)));
   if(target<base*.995){
-   repeatAutoScale??={scale:base,fit:state.fitAtMinimum};
+   const holding=repeatAutoScale&&!repeatZoomBack&&next<=repeatAutoScale.through;
+   const through=printedRepeatThrough(next);
+   repeatAutoScale??={scale:base,fit:state.fitAtMinimum,through};
+   repeatAutoScale.through=Math.max(repeatAutoScale.through,through);
    repeatZoomBack=null;
-   leadRepeatPlan.zoom=target;
+   // On later passes keep this zoom; only a tighter fit may shrink it further.
+   leadRepeatPlan.zoom=holding?Math.min(state.scale,target):target;
   }
  }
  const plan=leadRepeatPlan;
@@ -1036,7 +1053,6 @@ function centerRepeatPass(from,to){
   const local=dest-z.scrollLeft;
   if(local<5||local>z.clientWidth-5)moveScoreViewport(dest-z.clientWidth*.40);
  }
- if(repeatAutoScale)repeatZoomBack={start:performance.now()+120,from:state.scale};
  const endBar=slots[to].m;
  let through=from;
  while(through+1<slots.length){
