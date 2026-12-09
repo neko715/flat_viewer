@@ -1,0 +1,41 @@
+// The export sometimes reports a width that ends before the engraved staves.
+// Read the physical bar boundaries, independent of which measures have audio.
+export function geometryFromSVG(svg, count) {
+  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const drawing = doc.querySelector("svg > g[transform]");
+  const system = drawing?.querySelector(".system");
+  const first = (el, fn, fallback = NaN) => {
+    const match = el?.getAttribute("transform")?.match(new RegExp("^" + fn + "\\(\\s*([-+.\\dEe]+)"));
+    return match ? Number(match[1]) : fallback;
+  };
+  const scale = first(drawing, "scale");
+  const x = first(system, "translate", 0);
+  const bars = Array.from(system?.querySelectorAll(":scope > .globalStaff > .globalMeasure") || [],
+    el => (x + first(el, "translate", 0)) * scale);
+  const end = (x + Math.max(...Array.from(system?.querySelectorAll(".staffLines line") || [],
+    el => Number(el.getAttribute("x2"))))) * scale;
+  if (!validGeometry({bars, end}, count)) throw new Error("Invalid engraved measures");
+  return {bars, end};
+}
+
+export function validGeometry({bars, end}, count) {
+  return Array.isArray(bars) && Number.isInteger(count) && count >= 1 && count <= 4500
+    && bars.length === count && Number.isFinite(end) && end <= 1000000
+    && bars.every((x, i) => Number.isFinite(x) && x >= 0 && x < end && (!i || x > bars[i - 1]));
+}
+
+export function expandedScoreSVG(svg, width) {
+  // Preserve the viewBox's vertical crop (individual part) and all engraving.
+  // An SVG without a viewBox uses a 1:1 user-unit to pixel mapping.
+  return svg.replace(/^\s*(?:<\?xml[^?]*\?>\s*)?<svg\b[^>]*>/, tag => {
+    if (!/\swidth="[^"]+"/.test(tag)) throw new Error("Missing SVG width");
+    let header = tag.replace(/\swidth="[^"]+"/, ' width="' + width + '"');
+    if (!/\sxmlns=/.test(header)) header = header.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"');
+    return header.replace(/(\sviewBox=")([^"]+)(")/, (_m, a, raw, b) => {
+      const box = raw.trim().split(/[ ,]+/);
+      if (box.length !== 4 || box.some(n => !Number.isFinite(Number(n)))) throw new Error("Invalid score viewBox");
+      box[2] = width;
+      return a + box.join(" ") + b;
+    });
+  });
+}

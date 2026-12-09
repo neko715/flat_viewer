@@ -1,4 +1,5 @@
-import {mountPlayer} from "./player.js";
+import {mountPlayer} from "./player.js?v=2";
+import {expandedScoreSVG, geometryFromSVG, validGeometry} from "./score-geometry.js";
 
 const packHost = "https://test4.flat-view-test3-audio.pages.dev";
 const params = new URLSearchParams(location.search);
@@ -64,6 +65,47 @@ function parsePack(html) {
   return pack;
 }
 
+async function prepareScore(pack) {
+  const m = pack.manifest;
+  const view = part && pack.partViews?.[part];
+  const source = view?.file || pack.score;
+  const controller = AbortSignal.timeout(18000);
+  const [raw, reference] = await Promise.all([
+    fetch(source, {credentials:"omit", signal:controller}).then(response => {
+      if (!response.ok) throw new Error("Score SVG unavailable");
+      return response.text();
+    }),
+    fetch("./score-geometry.json", {signal:controller}).then(r => r.ok ? r.json() : null).catch(() => null)
+  ]);
+  if (!/^\s*(?:<\?xml[^?]*\?>\s*)?<svg\b/.test(raw) || raw.length > 50000000)
+    throw new Error("Invalid score SVG");
+  const entry = reference?.[song];
+  let geometry = {end:entry?.[1], bars:entry?.[2]};
+  if (entry?.[0] !== rev || !validGeometry(geometry, m.measureCount)) {
+    try { geometry = geometryFromSVG(raw, m.measureCount); }
+    catch {
+      // Unrecognized future export: keep its original engraving and size.
+      // Known exports are always checked against the revision above.
+      return;
+    }
+  }
+  const width = Math.max(m.width, view?.width || 0, Math.ceil(geometry.end + 14));
+  const objectURL = URL.createObjectURL(new Blob([expandedScoreSVG(raw, width)], {type:"image/svg+xml"}));
+  if (view) {
+    view.file = objectURL;
+    view.width = width;
+  } else pack.score = objectURL;
+  m.width = width;
+  pack.engravedBars = geometry.bars;
+  // Correct the negative final width, without changing any playback timestamps.
+  for (const row of m.slots) {
+    const x = geometry.bars[row.m - 1];
+    if (x === undefined) continue;
+    row.x = x;
+    row.w = (geometry.bars[row.m] ?? geometry.end) - x;
+  }
+}
+
 async function openScore() {
   if (loading || mounted) return;
   loading = true;
@@ -79,6 +121,7 @@ async function openScore() {
     const html = await response.text();
     if (html.length > 1600000) throw new Error("Pack too large");
     const pack = parsePack(html);
+    await prepareScore(pack);
     if (window.parent === window || params.get("catalog") === "1") document.body.dataset.dockSide = "none";
     document.title = pack.manifest.title + " | 楽譜プレーヤー";
     document.getElementById("score").alt = pack.manifest.title + "の楽譜";

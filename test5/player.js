@@ -1,6 +1,7 @@
 export function mountPlayer(embedded, rev, assetURL) {
 const $=id=>document.getElementById(id);
 const data=embedded.manifest,slots=data.slots;
+const numberBand=22;
 const state={ctx:null,buffers:new Map(),gains:new Map(),sources:[],windows:[],loading:null,playing:false,base:0,when:0,token:0,loop:false,last:-1,scale:.78};
 const controls={};
 let soloSession=null;
@@ -389,8 +390,10 @@ function shape(redraw=true){
  const width=partSheet?.width||data.width,height=partSheet?.height||data.height;
  const src=partSheet?.file||embedded.score;
  if($('score').getAttribute('src')!==src)$('score').setAttribute('src',src);
- $('paper').style.width=width*scale+'px';$('paper').style.height=(bottom-top)*scale+'px';
- $('score').style.cssText=`width:${width*scale}px;height:${height*scale}px;top:${-top*scale}px`;
+ $('paper').style.width=width*scale+'px';$('paper').style.height=((bottom-top)*scale+numberBand)+'px';
+ $('score').style.cssText=`width:${width*scale}px;height:${height*scale}px;top:${numberBand-top*scale}px`;
+ const strip=$('paper').querySelector('.horizontal-measure-numbers');
+ if(strip)strip.style.width=width*scale+'px';
  moveScoreViewport(null,0);if(redraw)draw(audibleClock(),true);
 }
 $('view').onchange=shape;
@@ -1116,7 +1119,7 @@ function installViewportInputs(zone){
 function minimumScoreScale(){
  const zone=$('scroll'), selected=visible();
  const partSize=selected&&(embedded.partViews?.[selected.id]?.height||selected.bottom-selected.top);
- const fit=(zone.clientHeight-10)/Math.max(1,partSize||data.height);
+ const fit=(zone.clientHeight-10-numberBand)/Math.max(1,partSize||data.height);
  return Math.max(.035,Math.min(.5,fit));
 }
 
@@ -1419,6 +1422,30 @@ async function loadVerticalPack(cancel){
   await waitForAudioRetry(220,cancel);
  }
 }
+function measureNumber(n,x,y){
+ const tag=document.createElement('span');
+ tag.className='score-measure-number';tag.dataset.measure=String(n);tag.textContent=String(n);
+ Object.assign(tag.style,{left:x+'%',top:y+'%'});
+ return tag;
+}
+function showHorizontalNumbers(){
+ const bars=embedded.engravedBars||scoreTapOrder.map(([s])=>s.x);
+ const strip=document.createElement('div');
+ strip.className='score-measure-numbers horizontal-measure-numbers';strip.setAttribute('aria-hidden','true');
+ const width=embedded.partViews?.[visible()?.id]?.width||data.width;
+ strip.replaceChildren(...bars.map((x,i)=>measureNumber(embedded.engravedBars?i+1:scoreTapOrder[i][0].m,x/width*100,0)));
+ $('paper').append(strip);
+}
+function showVerticalNumbers(info,articles){
+ const layers=articles.map(el=>{
+  const layer=document.createElement('div');layer.className='score-measure-numbers vertical-measure-numbers';
+  layer.setAttribute('aria-hidden','true');el.append(layer);return layer;
+ });
+ for(const [i,[n,l,_r,t]] of info.bars.entries()){
+  const p=info.pages[n];
+  layers[n].append(measureNumber(i+1,l/p.w*100,t/p.h*100));
+ }
+}
 function createVerticalArticle(page,i){
  const el=document.createElement('article');el.className='score-style-page';
  const img=document.createElement('img');img.loading='lazy';img.decoding='async';img.draggable=false;
@@ -1467,7 +1494,8 @@ async function requestPlayerLayout(layout){
   verticalPagePack=pack;
   const articles=info.pages.map(createVerticalArticle);
   const anchor=manualViewport?readingMeasureAnchor():null;
-  vertical={data:info,articles,ratio:1,firstMeasure:Math.min(...slots.map(s=>s.m))};
+  vertical={data:info,articles,ratio:1,firstMeasure:1};
+  showVerticalNumbers(info,articles);
   verticalRoot.replaceChildren(...articles);verticalRoot.hidden=false;$('paper').hidden=true;
   sheetZoomZone.classList.add('vertical-mode');sizePages();
   layoutStatus.hidden=true;
@@ -1692,7 +1720,7 @@ if(compactZoom){
 }
 
 
-selectedParts=checkedParts();refreshFocusMix();shape();requestAnimationFrame(tick);
+selectedParts=checkedParts();refreshFocusMix();showHorizontalNumbers();shape();requestAnimationFrame(tick);
 
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='flat-view-test5-dock')return;
