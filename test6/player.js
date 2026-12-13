@@ -682,12 +682,12 @@ const speedValue=document.createElement('output');speedValue.textContent='1×';s
 const slower=control('再生速度を下げる','minus'), faster=control('再生速度を上げる','plus');
 function setRate(next){
  const t=audibleClock(),was=wantsPlayback();
- rate=Math.max(.25,Math.min(2,Math.round(next*100)/100));
+ rate=Math.max(.2,Math.min(2,Math.round(next*10)/10));
  speedValue.textContent=rate+'×';
- slower.disabled=rate<=.25;faster.disabled=rate>=2;
+ slower.disabled=rate<=.2;faster.disabled=rate>=2;
  if(was) jump(t,true,true);
 }
-slower.onclick=()=>setRate(rate-.05);faster.onclick=()=>setRate(rate+.05);
+slower.onclick=()=>setRate(rate-.1);faster.onclick=()=>setRate(rate+.1);
 speedPanel.append('再生速度：',slower,speedValue,faster);
 const metroModes=[
  ['カウントイン',true,false],['メトロノーム オン',false,true],['メトロノーム オフ',false,false]
