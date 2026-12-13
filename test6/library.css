@@ -1,0 +1,62 @@
+/* Preserve the library's size and typography; reveal extra tools only on request. */
+#category-screen .fv5-search-toggle {
+  position:absolute; z-index:2; top:10px; right:12px;
+  display:grid; place-items:center; width:44px; height:44px;
+  background:transparent; border:0; border-radius:9px; color:var(--text-sub);
+}
+#category-screen .fv5-search-toggle:hover,
+#category-screen .fv5-search-toggle[aria-expanded=true] {background:var(--accent-soft);color:var(--accent)}
+#category-screen .fv5-search-toggle:focus-visible,
+.fv5-local-link:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.fv5-search[hidden] {display:none !important}
+.fv5-search {
+  position:absolute; top:58px; right:12px; z-index:5;
+  padding:10px; margin:0; width:min(360px,calc(100% - 24px));
+  max-height:min(67dvh,480px); overflow:auto; background:var(--bg);
+  border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-hover);
+}
+.fv5-search .fv5-local-link {display:inline-flex;margin:9px 0 0;font-size:12px;min-height:38px}
+#category-screen {position:relative}
+@media (any-hover:hover) and (any-pointer:fine) {
+  .desktop #category-screen .fv5-search-toggle {right:154px;top:13px}
+  .desktop .fv5-search {right:154px;top:61px}
+}
+@media (any-hover:hover) and (any-pointer:fine) and (max-width:560px) {
+  .desktop #category-screen .fv5-search-toggle {right:146px}
+  .desktop .fv5-search {right:12px;top:61px}
+}
+@media(max-width:360px) {
+  #category-screen .fv5-search-toggle {right:5px}
+}
+#score-screen.public-stream .score-topbar {display:flex;gap:14px;padding:12px 16px}
+#score-screen.public-stream .topbar-actions {gap:8px}
+#score-screen.public-stream .public-score-wrap,
+#score-screen.public-stream .public-score-wrap>iframe {min-height:0}
+#score-screen.public-stream .chord-overlay {
+  position:absolute; right:0; bottom:0; height:58px; padding:0 10px;
+  background:#1565ef;border:0;
+}
+#score-screen.public-stream .chord-toggle {min-height:34px;padding:6px 10px}
+#score-screen.public-stream .score-notice {font-size:13px}
+@media (max-width:600px), (max-width:950px) and (max-height:500px) and (pointer:coarse) {
+  #score-screen.public-stream .score-topbar,
+  #score-screen.public-stream:has(.score-layout-switch:not([hidden])) .score-topbar {
+    display:flex;gap:8px;padding:8px 10px;
+  }
+  #score-screen.public-stream .topbar-actions {gap:5px}
+  #score-screen.public-stream .chord-overlay {
+    position:absolute;inset:auto auto 7px 10px;width:90px;height:44px;min-height:0;
+    padding:0;border:0;background:transparent;
+  }
+  #score-screen.public-stream .chord-toggle {
+    width:100%;min-height:44px;justify-content:center;gap:4px;padding:0 6px;font-size:12px;
+  }
+}
+#score-screen.public-stream #print-btn {display:inline-flex}
+@container (max-width:265px) {
+  #score-screen.public-stream .chord-overlay {width:72px;padding-inline:4px}
+  #score-screen.public-stream .chord-toggle {gap:3px;padding-inline:4px;font-size:11px}
+}
+@media (max-width:600px) {
+  #score-screen.public-stream #back-btn {white-space:nowrap}
+}
