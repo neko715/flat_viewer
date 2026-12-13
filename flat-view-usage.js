@@ -4,7 +4,9 @@
   const panel = document.getElementById("usage-privacy");
   const checkbox = document.getElementById("usage-enabled");
   if (!panel || !checkbox) return;
-  panel.hidden = false;
+  const settingsPage = new URLSearchParams(location.search).get("privacy") === "1";
+  panel.hidden = !settingsPage;
+  panel.open = settingsPage;
   const OPT_OUT = "flat-view:usage:off";
   const STATE = "flat-view:usage:week";
   const privacySignal = () => navigator.globalPrivacyControl === true ||
@@ -21,7 +23,7 @@
   }
   let pending = false;
   async function countDay() {
-    if (pending || document.visibilityState !== "visible") return;
+    if (settingsPage || pending || document.visibilityState !== "visible") return;
     pending = true;
     try {
       if (!enabled()) return;
