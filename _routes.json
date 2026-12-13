@@ -1,7 +1,8 @@
 {
   "version": 1,
   "include": [
-    "/flat-view-measure/v1/jump"
+    "/flat-view-measure/v1/jump",
+    "/flat-view-usage/day"
   ],
   "exclude": []
 }

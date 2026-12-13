@@ -968,6 +968,11 @@
       </figure>
     </div>
     <div class="category-grid" id="category-grid"></div>
+    <details id="usage-privacy" hidden style="margin:0.75rem 0 0; font-size:0.85rem">
+      <summary>利用状況の集計について</summary>
+      <p>使われ方を確かめるため、週ごとに変わるブラウザのランダムな識別子と利用した日だけを記録します。名前・IPアドレス・見た曲はこの集計に保存しません。</p>
+      <label><input type="checkbox" id="usage-enabled" checked> このブラウザの利用日を集計に含める</label>
+    </details>
   </div>
 
   <!-- コード表（単独表示） -->
@@ -2339,5 +2344,6 @@ ${imagesHtml}
   z-index:10000;
   pointer-events:none;
 " title="最新版です"></div>
+<script defer src="/flat-view-usage.js"></script>
 </body>
 </html>
