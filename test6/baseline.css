@@ -61,3 +61,6 @@ body.baseline .cursor{background:#1469e9;border:0}
 .base-neck-cell.finger-on::before{width:12px;height:12px;background:#51b7ff;outline:2px solid #e7f7ff}
 
 body.baseline:not(.show-cursor) :is(.cursor,.vertical-cursor){visibility:hidden}
+
+/* The baseline player renders its own SVG; suppress the inherited dock icon. */
+body.baseline #play.base-play::before{content:none;display:none}
