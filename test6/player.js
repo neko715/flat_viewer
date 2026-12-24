@@ -1291,7 +1291,30 @@ function verticalCursor(t,slot,i){
  pageMark.style.height=(bottom-y)+'px';
  return {x:x+article.offsetLeft,y:y+article.offsetTop,bottom:bottom+article.offsetTop};
 }
-function seekPage(mark,force=false,turned=false){
+// Cache printed systems per page layout. Coordinates are in original page units
+// so changing zoom or viewport size does not invalidate the system map.
+function pageLookahead(slot){
+ if(!vertical.systemMap){
+  const systems=[],byBar=[];
+  for(const row of vertical.data.bars){
+   let sys=systems[systems.length-1];
+   const h=sys?Math.min(sys.first[4]-sys.first[3],row[4]-row[3]):0;
+   const overlap=sys?Math.min(sys.first[4],row[4])-Math.max(sys.first[3],row[3]):0;
+   const same=sys&&row[0]===sys.n&&h>0&&overlap>=h*.8&&Math.abs(row[3]-sys.first[3])<=Math.max(4,h*.2);
+   if(!same){sys={n:row[0],first:row,top:row[3],bottom:row[4],index:systems.length};systems.push(sys);}
+   else{sys.top=Math.min(sys.top,row[3]);sys.bottom=Math.max(sys.bottom,row[4]);}
+   byBar.push(sys);
+  }
+  vertical.systemMap={systems,byBar};
+ }
+ const {systems,byBar}=vertical.systemMap;
+ const current=byBar[slot.m-vertical.firstMeasure],next=current&&systems[current.index+1];
+ if(!next||next.n<current.n||next.n===current.n&&next.top<=current.top)return null;
+ const ratio=vertical.ratio,article=vertical.articles[current.n],following=vertical.articles[next.n];
+ const top=article.offsetTop+current.top*ratio,nextBottom=following.offsetTop+next.bottom*ratio;
+ return nextBottom>top?{top,nextBottom}:null;
+}
+function seekPage(mark,force=false,turned=false,lookahead=null){
  const zone=sheetZoomZone, left=zone.scrollLeft, top=zone.scrollTop;
  const px=Math.min(turned?52:28,zone.clientWidth*(turned?.14:.085)), py=Math.min(48,zone.clientHeight*.10);
  const right=left+zone.clientWidth-px, bottom=top+zone.clientHeight-py;
@@ -1302,6 +1325,15 @@ function seekPage(mark,force=false,turned=false){
  else if(mark.bottom>bottom){
   const maxY=mark.y-py, minY=mark.bottom-zone.clientHeight+py;
   gy=Math.min(maxY,minY);
+ }
+ // Show the following printed system while preserving the current system.
+ // If both cannot fit at this zoom, put the current system near the top
+ // and reveal as much of the next one as the available space allows.
+ if(lookahead){
+  const spare=zone.clientHeight-(lookahead.nextBottom-lookahead.top);
+  const inset=Math.max(0,Math.min(py,spare/2));
+  const reveal=Math.min(lookahead.top-inset,lookahead.nextBottom-zone.clientHeight+inset);
+  gy=Math.min(lookahead.top,Math.max(gy,reveal));
  }
  gx=Math.max(0,Math.min(zone.scrollWidth-zone.clientWidth,gx));
  gy=Math.max(0,Math.min(zone.scrollHeight-zone.clientHeight,gy));
@@ -1315,7 +1347,7 @@ function drawPageViewport(t,slot,i,force,turned){
  if(state.playing){
   if(viewportCanFollow(mark.x,undefined,mark.y,mark.bottom)){
    if(state.loop)settleLoopViewport(mark);
-   else seekPage(mark,turned&&snapPrintedRepeat(i),turned);
+   else seekPage(mark,turned&&snapPrintedRepeat(i),turned,pageLookahead(slot));
   }
  }else if(force&&!manualViewport&&state.tapViewport==null){
   if(state.loop)settleLoopViewport(mark,true);else seekPage(mark,true);
