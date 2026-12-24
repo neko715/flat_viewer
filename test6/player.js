@@ -1255,15 +1255,41 @@ function highlightRehearsalJump(slot){
  layer.append(mark);rehearsalFlash=mark;
  setTimeout(()=>{mark.remove();if(rehearsalFlash===mark)rehearsalFlash=null;},1450);
 }
-function verticalCursor(t,slot,i){
+// Vertical pages have their own bar geometry. Carry the horizontal note
+// anchor across adjacent bars on the same printed staff instead of clamping
+// it at the current barline. Row/page turns remain intentional jumps.
+function forwardPageRow(slot,i,row){
+ const next=slots[i+1];
+ if(!next||next.m!==slot.m+1||next.x<=slot.x)return null;
+ const r=verticalRow(next);
+ if(!r||r[0]!==row[0]||r[1]<=row[1])return null;
+ const h=Math.min(row[4]-row[3],r[4]-r[3]);
+ const overlap=Math.min(row[4],r[4])-Math.max(row[3],r[3]);
+ return h>0&&overlap>=h*.8&&Math.abs(r[3]-row[3])<=Math.max(4,h*.2)?{slot:next,row:r}:null;
+}
+function projectPageBar(scoreX,slot,i,row,forward=forwardPageRow(slot,i,row)){
+ const [n,left,right,top,bottom]=row;
+ const end=forward?forward.slot.x:slot.x+slot.w;
+ const p=Math.max(0,Math.min(1,(scoreX-slot.x)/Math.max(.00001,end-slot.x)));
+ const edge=forward?forward.row[1]:right;
+ const blend=forward?Math.max(0,(p-.8)/.2):0;
+ return {n,x:left+(edge-left)*p,top:top+(forward?forward.row[3]-top:0)*blend,
+  bottom:bottom+(forward?forward.row[4]-bottom:0)*blend};
+}
+function pageCursorGeometry(t,slot,i){
  const row=verticalRow(slot);if(!row)return null;
- const [n,left,right,top,bottom]=row,article=vertical.articles[n],ratio=vertical.ratio;
- const p=Math.max(0,Math.min(1,(cursorPosition(t,slot,i)-slot.x)/slot.w));
- const x=(left+(right-left)*p)*ratio,y=top*ratio;
+ const scoreX=cursorPosition(t,slot,i),forward=forwardPageRow(slot,i,row);
+ if(forward&&scoreX>=forward.slot.x)return projectPageBar(scoreX,forward.slot,i+1,forward.row);
+ return projectPageBar(scoreX,slot,i,row,forward);
+}
+function verticalCursor(t,slot,i){
+ const mark=pageCursorGeometry(t,slot,i);if(!mark)return null;
+ const article=vertical.articles[mark.n],ratio=vertical.ratio;
+ const x=mark.x*ratio,y=mark.top*ratio,bottom=mark.bottom*ratio;
  if(pageMark.parentNode!==article)article.append(pageMark);
  pageMark.style.transform='translate3d('+x+'px,'+y+'px,0)';
- pageMark.style.height=(bottom-top)*ratio+'px';
- return {x:x+article.offsetLeft,y:y+article.offsetTop,bottom:bottom*ratio+article.offsetTop};
+ pageMark.style.height=(bottom-y)+'px';
+ return {x:x+article.offsetLeft,y:y+article.offsetTop,bottom:bottom+article.offsetTop};
 }
 function seekPage(mark,force=false,turned=false){
  const zone=sheetZoomZone, left=zone.scrollLeft, top=zone.scrollTop;
