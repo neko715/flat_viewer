@@ -1305,7 +1305,7 @@ function pageSlotFromTap(x,y){
  return i>=0?chooseMeasureSlot(scoreTapTargets.get(i+vertical.firstMeasure)):null;
 }
 function zoomPage(scale,point,anchor){
- const next=Math.max(1,Math.min(3,scale));if(Math.abs(pageScale-next)<.001)return;
+ const next=Math.max(.35,Math.min(3,scale));if(Math.abs(pageScale-next)<.001)return;
  userMoveViewport();state.followAfter=performance.now()+700;
  pageScale=next;sizePages();
  const el=anchor.article;
