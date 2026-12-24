@@ -1219,6 +1219,7 @@ const pageMark=document.createElement('span');pageMark.className='vertical-curso
 const layoutStatus=document.createElement('span');layoutStatus.className='vertical-status';layoutStatus.setAttribute('role','status');layoutStatus.hidden=true;
 $('scroll').append(verticalRoot,layoutStatus);
 let vertical=null,verticalPagePack=null,verticalRequest=null,layoutGeneration=0,pageScale=1;
+let pagePreviewZoom=null,pagePreviewSuppressed=null;
 const pageGap=12;
 const pageLoaders=new WeakMap();
 const verticalPrefetch=new IntersectionObserver(entries=>{
@@ -1312,7 +1313,37 @@ function pageLookahead(slot){
  if(!next||next.n<current.n||next.n===current.n&&next.top<=current.top)return null;
  const ratio=vertical.ratio,article=vertical.articles[current.n],following=vertical.articles[next.n];
  const top=article.offsetTop+current.top*ratio,nextBottom=following.offsetTop+next.bottom*ratio;
- return nextBottom>top?{top,nextBottom}:null;
+ return nextBottom>top?{top,nextBottom,system:current.index,crossPage:next.n>current.n,gap:(next.n-current.n)*pageGap}:null;
+}
+// Only a page crossing may temporarily change the reader's selected scale.
+// Keep the current cursor in place while resizing; the normal follow logic
+// then reveals the next system. Restore the manual scale on the next page.
+function fitAcrossPages(lookahead,scale,base,height){
+ if(!lookahead?.crossPage)return base;
+ const span=lookahead.nextBottom-lookahead.top,gap=lookahead.gap;
+ const margin=Math.min(12,height*.04);
+ const fit=scale*Math.max(1,height-margin*2-gap)/Math.max(1,span-gap);
+ return Math.max(.35,Math.min(base,fit));
+}
+function adjustPagePreviewZoom(t,slot,i,mark,lookahead){
+ const system=lookahead?.system??null;
+ if(pagePreviewSuppressed!==system)pagePreviewSuppressed=null;
+ const base=pagePreviewZoom?.base??pageScale;
+ const target=pagePreviewSuppressed!==null?base:fitAcrossPages(lookahead,pageScale,base,sheetZoomZone.clientHeight);
+ if(!pagePreviewZoom&&target>=base-.003)return mark;
+ pagePreviewZoom??={base};
+ const delta=target-pageScale;
+ const next=Math.abs(delta)<.003?target:pageScale+delta*.20;
+ if(Math.abs(next-pageScale)>.0001){
+  const x=mark.x-sheetZoomZone.scrollLeft,y=mark.y-sheetZoomZone.scrollTop;
+  pageScale=next;sizePages();
+  mark=verticalCursor(t,slot,i)||mark;
+  moveScoreViewport(mark.x-x,mark.y-y);
+ }
+ if(Math.abs(pageScale-base)<.003&&Math.abs(target-base)<.003){
+  pageScale=base;pagePreviewZoom=null;
+ }
+ return mark;
 }
 function seekPage(mark,force=false,turned=false,lookahead=null){
  const zone=sheetZoomZone, left=zone.scrollLeft, top=zone.scrollTop;
@@ -1342,12 +1373,16 @@ function seekPage(mark,force=false,turned=false,lookahead=null){
  if(Math.abs(gx-left)>=1||Math.abs(gy-top)>=1)moveScoreViewport(ease(left,gx),ease(top,gy));
 }
 function drawPageViewport(t,slot,i,force,turned){
- const mark=verticalCursor(t,slot,i);if(!mark)return;
+ let mark=verticalCursor(t,slot,i);if(!mark)return;
  updateReturnToPlayhead(mark.x,mark.y,mark.bottom);
  if(state.playing){
   if(viewportCanFollow(mark.x,undefined,mark.y,mark.bottom)){
    if(state.loop)settleLoopViewport(mark);
-   else seekPage(mark,turned&&snapPrintedRepeat(i),turned,pageLookahead(slot));
+   else{
+    const lookahead=pageLookahead(slot);
+    mark=adjustPagePreviewZoom(t,slot,i,mark,lookahead);
+    seekPage(mark,turned&&snapPrintedRepeat(i),turned,pageLookahead(slot));
+   }
   }
  }else if(force&&!manualViewport&&state.tapViewport==null){
   if(state.loop)settleLoopViewport(mark,true);else seekPage(mark,true);
@@ -1363,6 +1398,9 @@ function pageSlotFromTap(x,y){
  return i>=0?chooseMeasureSlot(scoreTapTargets.get(i+vertical.firstMeasure)):null;
 }
 function zoomPage(scale,point,anchor){
+ // A manual zoom immediately takes priority for this system.
+ pagePreviewSuppressed=state.last>=0?pageLookahead(slots[state.last])?.system??null:null;
+ pagePreviewZoom=null;
  const next=Math.max(.35,Math.min(3,scale));if(Math.abs(pageScale-next)<.001)return;
  userMoveViewport();state.followAfter=performance.now()+700;
  pageScale=next;sizePages();
@@ -1529,6 +1567,8 @@ async function requestPlayerLayout(layout){
   if(vertical){
    const anchor=manualViewport?readingMeasureAnchor():null;
    for(const article of vertical.articles)verticalPrefetch.unobserve(article);
+   if(pagePreviewZoom)pageScale=pagePreviewZoom.base;
+   pagePreviewZoom=null;pagePreviewSuppressed=null;
    vertical=null;verticalRoot.hidden=true;verticalRoot.replaceChildren();$('paper').hidden=false;
    sheetZoomZone.classList.remove('vertical-mode');
    if(anchor)restoreReadingMeasure(anchor);else realignActiveLayout();
